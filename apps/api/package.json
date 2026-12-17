@@ -6,11 +6,17 @@
     "start": "node dist/server.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/health.test.ts"
+    "test": "tsx --test test/health.test.ts test/work.test.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:test": "node scripts/migrate-test.cjs"
   },
   "dependencies": {
+    "@prisma/client": "6.19",
+    "dotenv": "^17.2.3",
     "express": "^5.2.1",
-    "dotenv": "^17.2.3"
+    "prisma": "6.19",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

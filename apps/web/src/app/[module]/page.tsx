@@ -5,7 +5,9 @@ import { pages } from "@/lib/navigation";
 
 type Props = { params: Promise<{ module: string }> };
 export const dynamicParams = false;
-export const generateStaticParams = () => pages.slice(1).map(page => ({ module: page.slug }));
+export const generateStaticParams = () => pages
+  .filter(page => !["", "projects", "tasks"].includes(page.slug))
+  .map(page => ({ module: page.slug }));
 
 async function getModule({ params }: Props) {
   const slug = (await params).module;

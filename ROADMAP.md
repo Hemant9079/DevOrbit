@@ -1,9 +1,9 @@
 # DevOrbit roadmap
 
-Only Phase 1 is in scope for the foundation. Later phases describe proposed milestones.
+Phases 1 and 2 are implemented locally. Later phases describe proposed milestones.
 
 1. **Foundation** — npm workspaces, responsive shell, route placeholders, themes, API health and local checks.
-2. **Projects and tasks** — introduce PostgreSQL and Prisma migrations, project and task CRUD, validation and tests. Keep development local until access controls exist.
+2. **Projects and tasks** — PostgreSQL, Prisma migrations, project and task CRUD, status filtering, dashboard progress, validation and integration tests. Keep development local until access controls exist.
 3. **Identity and collaboration** — GitHub and Google OAuth, sessions, workspace membership, permissions and audit trails.
 4. **Source and knowledge** — GitHub repositories, branches, commits, pull requests, project documentation, templates and checklists.
 5. **Delivery** — secure environment management, CI/CD and Jenkins, deployment history, guided push-to-deploy workflows, approvals and rollback. Add Redis and BullMQ for jobs and Socket.IO for live updates as needed.

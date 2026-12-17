@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowRight, FolderKanban, Rocket, Workflow, type LucideIcon } from "lucide-react";
+import { ArrowRight, Rocket, Workflow, type LucideIcon } from "lucide-react";
 import { Health } from "@/components/health";
-import { Button } from "@/components/ui/button";
+import { Workspace } from "@/components/workspace";
 
 function PanelHeader({ title, href, icon: Icon }: { title: string; href: string; icon: LucideIcon }) {
   return (
@@ -44,15 +44,7 @@ export default function Overview() {
         <h1>Overview</h1>
         <Health/>
       </div>
-      <section className="panel">
-        <PanelHeader title="Projects" href="/projects" icon={FolderKanban}/>
-        <div className="flex flex-col items-center px-5 pt-6 pb-9 text-center">
-          <ProjectIllustration/>
-          <h3 className="text-base font-semibold">No projects yet</h3>
-          <p className="mt-1.5 mb-5 text-muted-foreground">Your projects will bring tasks, repositories and deployments together.</p>
-          <Button asChild><Link href="/projects">View projects <ArrowRight/></Link></Button>
-        </div>
-      </section>
+      <Workspace mode="overview"><ProjectIllustration/></Workspace>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         {[
           { title: "Pipeline runs", icon: Workflow, href: "/pipelines", empty: "No pipeline runs", detail: "Build and test results will appear here." },

@@ -55,4 +55,5 @@
 }
 @layer components {
   .panel { @apply rounded-lg border bg-card; }
+  .field { @apply rounded-md border bg-background px-3 py-2 text-sm text-foreground; }
 }

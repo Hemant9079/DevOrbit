@@ -3,10 +3,14 @@ import { Prisma, Status } from "@prisma/client";
 import { db } from "./db";
 import { requireUser } from "./oauth";
 import { requireWorkspace } from "./team";
+import { repositories, GitHubError } from "./github";
+import { entries } from "./entries";
 import { z } from "zod";
 
 export const work = Router();
 work.use(["/projects", "/tasks"], requireUser, requireWorkspace);
+work.use("/repositories", requireUser, requireWorkspace, repositories);
+work.use("/entries", requireUser, requireWorkspace, entries);
 const id = z.uuid();
 const description = z.string().trim().max(2000).optional();
 const project = z.strictObject({ name: z.string().trim().min(1).max(100), description });
@@ -37,10 +41,12 @@ work.patch("/projects/:id", async (req, res) => {
 work.delete("/projects/:id", async (req, res) => {
   const key = id.parse(req.params.id);
   const where = { id: key, workspaceId: res.locals.workspaceId };
-  const result = await db.project.deleteMany({ where: { ...where, tasks: { none: {} } } });
+  const result = await db.project.deleteMany({ where: {
+    ...where, tasks: { none: {} }, entries: { none: {} }, repositories: { none: {} }
+  } });
   if (!result.count) {
     await db.project.findUniqueOrThrow({ where });
-    res.status(409).json({ error: "Move or delete this project's tasks first." });
+    res.status(409).json({ error: "Remove tasks, documents, checklists and repository links first." });
     return;
   }
   res.sendStatus(204);
@@ -67,14 +73,18 @@ work.delete("/tasks/:id", async (req, res) => {
 
 export const handleError: ErrorRequestHandler = (error, req, res, next) => {
   if (res.headersSent) return next(error);
-  if (error instanceof z.ZodError || error.type === "entity.parse.failed") {
+  if (error instanceof GitHubError) {
+    res.status(error.status).json({ error: error.message });
+  } else if (error instanceof z.ZodError || error.type === "entity.parse.failed") {
     res.status(400).json({ error: "Check the request fields and try again." });
   } else if (error.type === "entity.too.large") {
     res.status(413).json({ error: "Request too large." });
   } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
     res.status(404).json({ error: "This record no longer exists." });
   } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-    res.status(409).json({ error: req.path.startsWith("/workspaces") ? "Already a member." : "That project name is already in use." });
+    const message = req.path.startsWith("/repositories") ? "This repository is already linked to that project."
+      : req.path.startsWith("/workspaces") ? "Already a member." : "That project name is already in use.";
+    res.status(409).json({ error: message });
   } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
     res.status(409).json({ error: req.method === "DELETE"
       ? "Move or delete this project's tasks first." : "Choose an existing project." });

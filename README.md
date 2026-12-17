@@ -1,6 +1,6 @@
 # DevOrbit
 
-A local developer workspace for planning, delivery and operations. Phase 3 adds GitHub and Google sign-in, database sessions and team workspaces to projects and tasks. Delivery and infrastructure integrations are planned. Keep both servers on loopback during local development.
+A local developer workspace for planning, source review and project knowledge. Phase 4 adds read-only GitHub activity, Markdown documents, reusable templates and project checklists. Delivery and infrastructure integrations are planned. Keep both servers on loopback during local development.
 
 ## Local development
 
@@ -52,6 +52,31 @@ pg_ctl -D "$env:LOCALAPPDATA\DevOrbit\pg18" -l "$env:LOCALAPPDATA\DevOrbit\serve
 Create a project from Overview or Projects. Select a project name to filter Tasks. Create a task, then edit its status or move it between projects. Delete or move all tasks before deleting a project. Deletions require confirmation in the UI.
 
 Express exposes GET and POST on /projects and /tasks, and GET, PATCH and DELETE on each resource followed by /{id}. Next.js forwards these paths under /api. Send JSON with a unique project name (100 characters maximum) or a task title (160 maximum) and projectId. Both accept description (2000 maximum). Task status is TODO, IN_PROGRESS or DONE. GET /tasks accepts projectId and status filters. Project lists include done and total counts. The UI refreshes after successful writes. Large workspaces will need pagination in a future release.
+
+## GitHub repositories
+
+Sign in and create or select a project. In Repositories, select Link repository. Enter a GitHub user or organization name to discover public repositories, or enter owner/repository or a public GitHub URL to link it directly. Click a branch to view its commits. Open a commit or pull request on GitHub to see details. Results are paged in groups of 20 and fetched on demand. Unlinking removes only the local association. Public reads use GitHub's unauthenticated API quota.
+
+For private repositories the operator can connect one workspace per API instance using a [GitHub App installation](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). The sign-in OAuth app is separate. Grant read access to Contents, Pull requests and Metadata. Install on selected repositories only. Disable webhooks if unnecessary. Keep the private key outside the repository, readable only by the API account.
+
+Set the following in apps/api/.env and restart the API.
+
+| Setting | Value |
+| --- | --- |
+| GITHUB_APP_CLIENT_ID | GitHub App client ID |
+| GITHUB_APP_INSTALLATION_ID | Numeric installation ID |
+| GITHUB_APP_WORKSPACE_ID | Workspace UUID shown to the owner in Settings |
+| GITHUB_APP_KEY_FILE | Absolute path to the GitHub App private key PEM |
+
+Only the owner can browse the installation and share or unlink private repositories. Linking grants every workspace member access to the linked repository's activity, even without an individual GitHub account. Editors can manage public links. Viewers can browse linked activity. Tokens are minted on demand and discarded. GitHub contents are never modified. A renamed repository or visibility change can require unlinking and linking again.
+
+## Documentation and checklists
+
+In Documentation, choose a project and create a document or checklist. Markdown supports headings, lists, links and code. Raw HTML and images are disabled. Each file supports up to 20,000 characters of Markdown and checklists allow 100 items. Checking an item saves immediately. Concurrent edits return a conflict instead of overwriting a newer version.
+
+Save as template creates a reusable workspace copy. Use template creates an independent file in a selected project with all checkboxes reset. You can also create templates directly in Templates. Owners and editors manage content. Viewers can read it. Remove associated files, tasks and repository links before deleting a project.
+
+The API uses the same authentication and workspace headers as projects. GET /entries?projectId=UUID lists project files. Omitting projectId lists templates. POST /entries creates a file, PUT and DELETE /entries/{id} require the current version, and POST /entries/{id}/copy takes a title and target projectId (null for a template). GET and POST /repositories list and create links. DELETE /repositories/{id} unlinks. GET /repositories/discover supports owner and page. GET /repositories/{id}/{branches|commits|pulls} supports page and optional branch for commits.
 
 ## Structure and decisions
 

@@ -56,4 +56,15 @@
 @layer components {
   .panel { @apply rounded-lg border bg-card; }
   .field { @apply rounded-md border bg-background px-3 py-2 text-sm text-foreground; }
+  .markdown { @apply leading-6; }
+  .markdown > * + * { @apply mt-3; }
+  .markdown :is(h1,h2,h3,h4,h5,h6) { @apply font-semibold tracking-tight; }
+  .markdown h1 { @apply text-xl; }
+  .markdown h2 { @apply text-lg; }
+  .markdown ul { @apply list-disc pl-6; }
+  .markdown ol { @apply list-decimal pl-6; }
+  .markdown a { @apply text-brand underline; }
+  .markdown blockquote { @apply border-l-2 pl-4 text-muted-foreground; }
+  .markdown pre { @apply overflow-auto rounded-md bg-background p-4; }
+  .markdown code { @apply rounded bg-background px-1 font-mono text-xs; }
 }

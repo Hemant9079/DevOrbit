@@ -12,7 +12,9 @@ app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
-app.use(protectWrites, express.json({ limit: "32kb" }));
+app.use(protectWrites);
+app.use("/entries", express.json({ limit: "256kb" }));
+app.use(express.json({ limit: "32kb" }));
 app.use("/auth", auth);
 app.use("/workspaces", team);
 app.use(work, handleError);

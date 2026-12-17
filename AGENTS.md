@@ -24,4 +24,6 @@ Treat Express as the authorization boundary. Scope every project and task query 
 
 Use the migrations under apps/api/prisma. Keep the web and API servers bound to loopback until access controls exist. Run integration tests only with a dedicated TEST_DATABASE_URL ending in _test. Never reset a developer database for testing. Preserve the restriction against deleting projects with tasks.
 
-Run npm run lint, npm run typecheck and npm test from the root. Add relevant tests for each change. Check affected routes and interactions locally, including both themes and narrow screens for UI changes. Keep README.md, AGENTS.md and ROADMAP.md aligned with actual behavior. Report unresolved checks and architectural decisions.
+Keep repository access read-only. Restrict installation discovery and private linking to the configured workspace owner. Never expose GitHub App keys or installation tokens. Preserve project deletion restrictions for linked repositories and files. Keep template copies independent, reset copied checklists and enforce entry version checks.
+
+Run npm run lint, npm run typecheck and npm test from the root. Run the Next.js build separately from type generation. Add relevant tests for each change. Check affected routes and interactions locally, including both themes and narrow screens for UI changes. Keep README.md, AGENTS.md and ROADMAP.md aligned with actual behavior. Report unresolved checks and architectural decisions.

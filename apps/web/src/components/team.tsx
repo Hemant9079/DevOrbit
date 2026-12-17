@@ -68,6 +68,7 @@ export function Team() {
       <section className="panel">
         <div className="space-y-3 border-b p-5">
           <h2 className="wrap-anywhere">{active.workspace.name} · Members</h2>
+          {owner && <p className="text-xs wrap-anywhere text-muted-foreground">Workspace ID <code>{id}</code></p>}
           <p className="text-xs leading-5 text-muted-foreground">Owners manage members. Editors can change projects and tasks. Viewers have read-only access.</p>
           {owner && <form onSubmit={e => submit(e, "workspaces/members")} className="flex flex-wrap gap-2">
             <input className="field min-w-0 grow" name="userId" aria-label="Account ID" placeholder="DevOrbit account ID" required maxLength={36}/>

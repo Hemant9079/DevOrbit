@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { randomUUID, createHash, randomInt } from "node:crypto";
 import { once } from "node:events";
 import test from "node:test";
+import { generateKeyPairSync } from "node:crypto";
+import { writeFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 test("project and task lifecycle against migrated PostgreSQL", async t => {
   const url = process.env.TEST_DATABASE_URL;
@@ -17,14 +21,23 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   }
   const { app } = await import("../src/app");
   const { db } = await import("../src/db");
-  const server = app.listen(0, "127.0.0.1");
   const name = randomUUID();
   const githubId = randomInt(1, 1000000000);
   const userIds: string[] = [];
   const workspaceIds: string[] = [];
+  const keyFile = join(tmpdir(), name + ".pem");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  await writeFile(keyFile, privateKey.export({ format: "pem", type: "pkcs8" }), { flag: "wx", mode: 0o600 });
+  process.env.GITHUB_APP_KEY_FILE = keyFile;
+  process.env.GITHUB_APP_INSTALLATION_ID = "123";
+  process.env.GITHUB_APP_CLIENT_ID = randomUUID();
+  const server = app.listen(0, "127.0.0.1");
   t.after(async () => {
     server.close();
+    await unlink(keyFile);
     const where = { workspaceId: { in: workspaceIds } };
+    await db.entry.deleteMany({ where });
+    await db.repository.deleteMany({ where });
     await db.task.deleteMany({ where });
     await db.project.deleteMany({ where });
     await db.workspace.deleteMany({ where: { id: { in: workspaceIds } } });
@@ -37,7 +50,30 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   const origin = "http://127.0.0.1:" + address.port;
   const http = globalThis.fetch;
   let challenge = "";
+  const sample = { id: 99, full_name: "fixture/public", private: false };
+  const restricted = { id: 100, full_name: "fixture/private", private: true };
   t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    const { pathname, searchParams } = new URL(url);
+    if (pathname === "/app/installations/123/access_tokens") {
+      const permissions = JSON.parse(String(options.body));
+      assert.deepEqual(permissions.permissions, { contents: "read", pull_requests: "read" });
+      if (permissions.repository_ids) assert.deepEqual(permissions.repository_ids, [100]);
+      return Response.json({ token: randomUUID() });
+    }
+    if (pathname === "/installation/repositories") return Response.json({ repositories: [restricted] });
+    if (pathname === "/users/fixture/repos") return Response.json([sample]);
+    if (pathname === "/repos/fixture/limited") return new Response(null, { status: 429, headers: { "retry-after": "90" } });
+    if (pathname === "/repos/fixture/public") return Response.json(sample);
+    if (pathname === "/repos/fixture/private") {
+      assert.ok(new Headers(options.headers).get("Authorization"));
+      return Response.json(restricted);
+    }
+    if (pathname.endsWith("/branches")) return Response.json([{ name: "main", protected: true }]);
+    if (pathname.endsWith("/pulls")) return Response.json([{ number: 2, title: "Fix", user: null, merged_at: "today", state: "closed" }]);
+    if (pathname.endsWith("/commits")) {
+      assert.equal(searchParams.get("sha"), "feature/a");
+      return Response.json([{ sha: "a".repeat(40), commit: { message: "Test", author: null } }]);
+    }
     if (["https://github.com/login/oauth/access_token", "https://oauth2.googleapis.com/token"].includes(url)) {
       const body = options.body as URLSearchParams;
       assert.equal(createHash("sha256").update(body.get("code_verifier")!).digest("base64url"), challenge);
@@ -72,6 +108,7 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   }
   assert.equal((await http(origin + "/projects")).status, 401);
   const owner = await login("github");
+  process.env.GITHUB_APP_WORKSPACE_ID = owner.workspace;
   const member = await login("google");
   assert.notEqual(owner.id, member.id);
   let cookie = owner.cookie;
@@ -102,6 +139,32 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   assert.deepEqual([summary.done, summary.total], [1, 1]);
   await request(projectPath, "DELETE", 409);
   const members = "/workspaces/members";
+  const repoInput = { projectId: p.id, fullName: sample.full_name };
+  const privateInput = { projectId: p.id, fullName: restricted.full_name, installation: true };
+  await request("/repositories", "POST", 400, { ...repoInput, fullName: "fixture/.." });
+  const limited = await request("/repositories", "POST", 429, { ...repoInput, fullName: "fixture/limited" });
+  assert.match(limited.error, /2 minutes/);
+  assert.equal((await request("/repositories/discover?owner=fixture"))[0].fullName, sample.full_name);
+  assert.equal((await request("/repositories/discover"))[0].private, true);
+  const repo = await request("/repositories", "POST", 201, repoInput);
+  await request("/repositories", "POST", 409, repoInput);
+  const privateRepo = await request("/repositories", "POST", 201, privateInput);
+  const repoPath = "/repositories/" + repo.id;
+  assert.equal((await request(repoPath + "/branches"))[0].name, "main");
+  assert.equal((await request(repoPath + "/commits?branch=feature%2Fa"))[0].title, "Test");
+  assert.equal((await request("/repositories/" + privateRepo.id + "/pulls"))[0].state, "merged");
+  const fields = { title: "Release", body: "# Prepare", items: [{ text: "Run tests", done: true }] };
+  const doc = await request("/entries", "POST", 201, { ...fields, kind: "DOCUMENT", items: [], projectId: p.id });
+  const list = await request("/entries", "POST", 201, { ...fields, kind: "CHECKLIST", projectId: p.id });
+  const entry = "/entries/" + list.id;
+  const template = await request(entry + "/copy", "POST", 201, { title: "Reusable", projectId: null });
+  assert.equal(template.items[0].done, false);
+  const copy = await request("/entries/" + template.id + "/copy", "POST", 201, { title: "Copy", projectId: p.id });
+  assert.equal(copy.items[0].done, false);
+  await request(entry, "PUT", 200, { ...fields, version: 1 });
+  await request(entry, "PUT", 409, { ...fields, version: 1 });
+  await request(entry, "DELETE", 409, { version: 1 });
+  assert.equal((await request("/entries?projectId=" + p.id)).length, 3);
   const target = members + "/" + member.id;
   assert.equal((await http(origin + "/auth/logout", {
     method: "POST", headers: { Cookie: cookie, Origin: "https://invalid.example" }
@@ -109,6 +172,11 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   cookie = member.cookie;
   await request(projectPath, "GET", 403);
   workspace = member.workspace;
+  assert.equal((await request("/entries")).length, 0);
+  await request(entry + "/copy", "POST", 404, { projectId: null, title: "Blocked" });
+  await request("/entries", "POST", 409, { ...fields, kind: "CHECKLIST", projectId: p.id });
+  await request(repoPath + "/branches", "GET", 404);
+  await request("/repositories", "POST", 404, repoInput);
   await request(projectPath, "GET", 404);
   await request(path, "PATCH", 404, { title: "Wrong workspace" });
   await request("/tasks", "POST", 409, { title: "Cross-workspace", projectId: p.id });
@@ -120,12 +188,18 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   await request(members + "/" + owner.id, "DELETE", 404);
   cookie = member.cookie;
   await request(projectPath);
+  await request(entry, "DELETE", 403, { version: 2 });
+  await request(repoPath, "DELETE", 403);
+  await request("/repositories/discover", "GET", 403);
+  await request(repoPath + "/branches");
   await request(path, "DELETE", 403);
   await request(target, "PATCH", 403, { role: "EDITOR" });
   cookie = owner.cookie;
   await request(target, "PATCH", 200, { role: "EDITOR" });
   cookie = member.cookie;
   await request(path, "PATCH", 200, { status: "IN_PROGRESS" });
+  await request("/repositories", "POST", 403, privateInput);
+  await request(entry, "PUT", 200, { ...fields, version: 2 });
   await request(target, "DELETE", 403);
   cookie = owner.cookie;
   await request(target, "DELETE", 204);
@@ -136,6 +210,14 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   cookie = owner.cookie;
   await request(path, "DELETE", 204);
   await request(path, "GET", 404);
+  await request(projectPath, "DELETE", 409);
+  await request(repoPath, "DELETE", 204);
+  await request("/repositories/" + privateRepo.id, "DELETE", 204);
+  await request(projectPath, "DELETE", 409);
+  await request(entry, "DELETE", 204, { version: 3 });
+  for (const record of [template, copy, doc]) {
+    await request("/entries/" + record.id, "DELETE", 204, { version: 1 });
+  }
   await request(projectPath, "DELETE", 204);
   await request(projectPath, "GET", 404);
   await db.session.updateMany({ where: { userId: owner.id }, data: { expiresAt: new Date(0) } });

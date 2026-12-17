@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useState, type FormEvent } from "react";
 import { BookMarked, ExternalLink, GitBranch, GitCommitHorizontal, GitPullRequest, Link2, RefreshCw, Unlink } from "lucide-react";
 import { request, type Project } from "@/lib/work";
@@ -76,16 +78,20 @@ function Activity({ repo }: { repo: Linked }) {
             <GitBranch className="shrink-0" size={15}/><code className="text-xs wrap-anywhere">{row.name}</code>
             {row.protected && <span className="ml-auto text-xs text-muted-foreground">Protected</span>}
           </button> :
-          <a key={"sha" in row ? row.sha : row.number} target="_blank" rel="noreferrer"
+          <div key={"sha" in row ? row.sha : row.number} className="flex flex-wrap items-center border-b">
+          <a target="_blank" rel="noreferrer"
             href={url + ("sha" in row ? "/commit/" + row.sha : "/pull/" + row.number)}
-            className="block border-b p-4 hover:bg-accent">
+            className="min-w-0 flex-1 p-4 hover:bg-accent">
             <p className="wrap-anywhere">{row.title}</p>
             <p className="mt-1 text-xs wrap-anywhere text-muted-foreground">
               <code>{"sha" in row ? row.sha.slice(0, 8) : "#" + row.number + " · " + row.state}</code>
               {row.author && " · " + row.author}
               {"date" in row && row.date && " · " + new Date(row.date).toLocaleDateString()}
             </p>
-          </a>)}
+          </a>
+          {"sha" in row && active.role !== "VIEWER" && <Link className="p-4 text-xs text-brand hover:underline"
+            href={"/pipelines?project=" + repo.projectId + "&repo=" + repo.id + "&sha=" + row.sha}>Prepare CI</Link>}
+          </div>)}
         <Pager count={result.rows.length} page={page} change={setPage}/>
       </>}
   </div>;

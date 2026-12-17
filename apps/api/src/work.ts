@@ -5,12 +5,14 @@ import { requireUser } from "./oauth";
 import { requireWorkspace } from "./team";
 import { repositories, GitHubError } from "./github";
 import { entries } from "./entries";
+import { delivery, DeliveryError } from "./delivery";
 import { z } from "zod";
 
 export const work = Router();
 work.use(["/projects", "/tasks"], requireUser, requireWorkspace);
 work.use("/repositories", requireUser, requireWorkspace, repositories);
 work.use("/entries", requireUser, requireWorkspace, entries);
+work.use("/delivery", requireUser, requireWorkspace, delivery);
 const id = z.uuid();
 const description = z.string().trim().max(2000).optional();
 const project = z.strictObject({ name: z.string().trim().min(1).max(100), description });
@@ -42,11 +44,12 @@ work.delete("/projects/:id", async (req, res) => {
   const key = id.parse(req.params.id);
   const where = { id: key, workspaceId: res.locals.workspaceId };
   const result = await db.project.deleteMany({ where: {
-    ...where, tasks: { none: {} }, entries: { none: {} }, repositories: { none: {} }
+    ...where, tasks: { none: {} }, entries: { none: {} }, repositories: { none: {} },
+    runs: { none: {} }, variables: { none: {} }
   } });
   if (!result.count) {
     await db.project.findUniqueOrThrow({ where });
-    res.status(409).json({ error: "Remove tasks, documents, checklists and repository links first." });
+    res.status(409).json({ error: "Projects with delivery history are retained. Otherwise remove tasks, files, variables and repository links first." });
     return;
   }
   res.sendStatus(204);
@@ -73,7 +76,7 @@ work.delete("/tasks/:id", async (req, res) => {
 
 export const handleError: ErrorRequestHandler = (error, req, res, next) => {
   if (res.headersSent) return next(error);
-  if (error instanceof GitHubError) {
+  if (error instanceof GitHubError || error instanceof DeliveryError) {
     res.status(error.status).json({ error: error.message });
   } else if (error instanceof z.ZodError || error.type === "entity.parse.failed") {
     res.status(400).json({ error: "Check the request fields and try again." });

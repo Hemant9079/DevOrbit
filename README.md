@@ -1,6 +1,6 @@
 # DevOrbit
 
-A local developer workspace for planning, source review and project knowledge. Phase 4 adds read-only GitHub activity, Markdown documents, reusable templates and project checklists. Delivery and infrastructure integrations are planned. Keep both servers on loopback during local development.
+A local developer workspace for planning, source review, project knowledge and delivery. Phase 5 adds Jenkins workers, CI runs, staged releases, rollback and encrypted variables. Keep both servers on loopback during local development.
 
 ## Local development
 
@@ -84,6 +84,27 @@ The API uses the same authentication and workspace headers as projects. GET /ent
 - apps/web/src/components contains the responsive shell, health indicator and local shadcn/ui button. apps/web/src/lib holds shared navigation and styling helpers.
 - apps/api/src/app.ts defines HTTP behavior. server.ts starts a loopback listener. Tests in apps/api/test use an ephemeral port.
 - npm workspaces share one lockfile and quality checks while the services run independently. Next.js rewrites /api/health to the configured Express origin so browsers use same-origin requests.
+
+## Delivery and Jenkins
+
+1. Link a repository. Push with your usual Git client, then choose **Prepare CI** on a commit in Repositories or enter a full 40-character lowercase commit SHA in Pipelines. Queueing is manual. GitHub stays read-only.
+2. Refresh to see the worker result. **Deploy** on a successful pipeline preselects its revision. Choose staging or production and request approval. Editors and owners can submit requests. Viewers have read access only.
+3. An owner reviews the repository, exact SHA and environment, then approves or cancels. Owners may approve their own requests. Requesters can cancel their own pending work. One release can be pending per project and environment.
+4. **Request rollback** on an older successful release proposes that revision for the same environment. It needs fresh approval and uses current variables. Rollback does not restore databases or previous secrets. The last reported success remains current until another release succeeds. Projects with history cannot be deleted.
+
+Use Environment to create or replace write-only `APP_` variables as an owner. Only names and timestamps appear in the workspace. AES-256-GCM binds each encrypted value to its workspace, project, environment and name. Keep the key outside the database and back it up securely. Changing the key requires re-encrypting or replacing existing values. Pending releases block variable edits.
+
+### Worker setup
+
+The API uses PostgreSQL as a durable pull queue. One API instance binds one trusted project and GitHub repository. No Jenkins server is installed by the app.
+
+- In apps/api/.env set DELIVERY_PROJECT_ID to the project UUID and DELIVERY_GITHUB_ID to its numeric GitHub repository ID. Find both in the authenticated GET /api/repositories response under links, in projectId and githubId.
+- Generate independent values for DELIVERY_ENCRYPTION_KEY, DELIVERY_CI_TOKEN and DELIVERY_RELEASE_TOKEN. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` separately for each in a private terminal. Never commit these values. Restart the API. Review the backlog before connecting workers. Queued work survives restarts and unlinking. Cancel unwanted requests explicitly.
+- Provision two Jenkins jobs from [the trusted pipeline definition](ops/jenkins/Jenkinsfile). Use separate credential scopes and isolated Linux agents. Replace the agent label in each job with its own restricted label. Store only the matching worker token in each folder as Secret Text named `devorbit-worker`. Keep job configuration, worker files and credentials outside project control. Install Node.js 22.14+ and [worker.mjs](ops/jenkins/worker.mjs) at /opt/devorbit/worker.mjs.
+- Set DEVORBIT_API to the Express origin without a trailing slash, such as http://127.0.0.1:4000 on the same host. For remote agents use a restricted HTTPS gateway to /worker only. Never log bodies or authorization headers. Next.js does not proxy worker routes.
+- Set DEVORBIT_HANDLER on each agent to an absolute, administrator-owned executable path. This site-specific executable receives five arguments in order — CI, DEPLOY or ROLLBACK as the operation, numeric GitHub ID, SHA, target (ci, staging or production), and run UUID. Validate the operation, repository identity and exact commit against a trusted remote. Run CI in an isolated sandbox without worker credentials. Publish a verified immutable artifact keyed by repository and SHA. The separate release handler must verify provenance and apply that artifact to the approved target. Never execute untrusted checkout scripts with release secrets. Only release handlers receive the target's APP_ variables. Handlers must be idempotent by run UUID and exit zero only after success. Handler output is suppressed.
+
+Each scheduled job claims at most one run per minute via POST /worker/claim and reports its result to POST /worker/finish with a bearer token and Jenkins build number. There is no automatic replay. If a worker disappears, stop the external job and reconcile the target first. **Mark failed** only changes the DevOrbit record. No logs, automatic pushes, cloud provisioning or live status streaming are included.
 
 ## Checks and builds
 

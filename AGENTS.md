@@ -18,6 +18,10 @@ These instructions apply throughout this repository.
 - Show real API results or honest empty, loading, failed and planned states. Label any samples explicitly. Never fabricate metrics, integration status or working controls.
 - Keep page definitions in apps/web/src/lib/navigation.ts. When replacing a placeholder with its own route, exclude it from the dynamic page's static parameters.
 
+## Delivery
+
+Keep worker routes off the Next.js proxy. Use independent machine credentials for CI and releases. Never send variables to CI or return values to the browser. Keep Jenkins executables and credentials outside untrusted checkouts. Preserve the approved target, successful source revision and immutable run history. Serialize claims and target changes. Require owner approval for deployments and rollbacks. Never use real release targets during tests.
+
 ## Verification
 
 Treat Express as the authorization boundary. Scope every project and task query by a verified membership. Keep provider credentials server-side and never persist OAuth access tokens or raw session cookies. Do not auto-link provider identities. Exercise cross-workspace access, revocation and viewer restrictions in integration tests.

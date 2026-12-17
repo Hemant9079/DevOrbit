@@ -2,6 +2,7 @@ import express from "express";
 import { work, handleError } from "./work";
 import { auth, protectWrites } from "./oauth";
 import { team } from "./team";
+import { worker } from "./delivery";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -12,6 +13,8 @@ app.use((_req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+// Machine endpoint only. Never accepts browser sessions or proxied web traffic.
+app.use("/worker", express.json({ limit: "2kb" }), worker, handleError);
 app.use(protectWrites);
 app.use("/entries", express.json({ limit: "256kb" }));
 app.use(express.json({ limit: "32kb" }));

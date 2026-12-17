@@ -1,0 +1,19 @@
+// Install as two separately administered jobs with isolated agents and credentials.
+pipeline {
+  agent { label 'devorbit' }
+  options {
+    disableConcurrentBuilds()
+    skipDefaultCheckout()
+    timeout(time: 30, unit: 'MINUTES')
+  }
+  triggers { cron('* * * * *') }
+  stages {
+    stage('Process one DevOrbit run') {
+      steps {
+        withCredentials([string(credentialsId: 'devorbit-worker', variable: 'DEVORBIT_TOKEN')]) {
+          sh 'node /opt/devorbit/worker.mjs'
+        }
+      }
+    }
+  }
+}

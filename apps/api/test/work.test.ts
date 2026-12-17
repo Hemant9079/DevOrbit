@@ -8,7 +8,7 @@ import { writeFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-test("project and task lifecycle against migrated PostgreSQL", async t => {
+test("workspace, source, documents and delivery lifecycle against migrated PostgreSQL", async t => {
   const url = process.env.TEST_DATABASE_URL;
   assert.ok(url && new URL(url).pathname.endsWith("_test") && url !== process.env.DATABASE_URL,
     "Set TEST_DATABASE_URL to a separate database ending in _test");
@@ -36,6 +36,8 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
     server.close();
     await unlink(keyFile);
     const where = { workspaceId: { in: workspaceIds } };
+    await db.deliveryRun.deleteMany({ where });
+    await db.deliveryVariable.deleteMany({ where });
     await db.entry.deleteMany({ where });
     await db.repository.deleteMany({ where });
     await db.task.deleteMany({ where });
@@ -150,6 +152,73 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   await request("/repositories", "POST", 409, repoInput);
   const privateRepo = await request("/repositories", "POST", 201, privateInput);
   const repoPath = "/repositories/" + repo.id;
+  const delivery = "/delivery/" + p.id;
+  const runs = delivery + "/runs";
+  const ci = { kind: "CI", sha: "a".repeat(40), repositoryId: repo.id };
+  const secret = { name: "APP_KEY", target: "staging", value: randomUUID() };
+  const token = () => randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+  const build = process.env.DELIVERY_CI_TOKEN = token();
+  const release = process.env.DELIVERY_RELEASE_TOKEN = token();
+  process.env.DELIVERY_ENCRYPTION_KEY = token();
+  process.env.DELIVERY_PROJECT_ID = p.id;
+  process.env.DELIVERY_GITHUB_ID = repo.githubId;
+  const worker = (key: string, result?: object) => http(origin + "/worker/" + (result ? "finish" : "claim"), {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    body: JSON.stringify({ buildNumber: 12, ...result }),
+  });
+  await request(delivery + "/variables", "PUT", 400, { ...secret, name: "PATH" });
+  await request(delivery + "/variables", "PUT", 204, secret);
+  const deliverySummary = await request(delivery);
+  assert.equal(deliverySummary.variables[0].name, secret.name);
+  assert.equal(JSON.stringify(deliverySummary).includes(secret.value), false);
+  assert.equal(deliverySummary.variables[0].encrypted, undefined);
+  const stored = await db.deliveryVariable.findFirstOrThrow({ where: { projectId: p.id } });
+  assert.ok(!stored.encrypted.includes(secret.value));
+  await request(runs, "POST", 400, { ...ci, sha: "main" });
+  const first = await request(runs, "POST", 201, ci);
+  await request(runs, "POST", 409, ci);
+  const deploy = { kind: "DEPLOY", target: "staging", sourceId: first.id };
+  await request(runs, "POST", 409, deploy);
+  assert.equal((await worker(token())).status, 401);
+  assert.equal((await worker(release)).status, 204);
+  const claims = await Promise.all([worker(build), worker(build)]);
+  assert.deepEqual(claims.map(r => r.status).sort(), [200, 204]);
+  const claimed = await claims.find(r => r.status === 200)!.json();
+  assert.deepEqual(claimed.env, {});
+  assert.equal(claimed.id, first.id);
+  const finish = { id: first.id, state: "SUCCEEDED" };
+  assert.equal((await worker(release, finish)).status, 409);
+  assert.equal((await worker(build, finish)).status, 204);
+  assert.equal((await worker(build, finish)).status, 409);
+  const promotion = await request(runs, "POST", 201, deploy);
+  assert.equal((await worker(release)).status, 204);
+  await request(delivery + "/variables", "PUT", 409, { ...secret, value: null });
+  async function approve(id: string) {
+    await request(runs + "/" + id, "POST", 204, { decision: "approve" });
+    await request(runs + "/" + id, "POST", 409, { decision: "approve" });
+    assert.equal((await worker(build)).status, 204);
+    const job = await (await worker(release)).json();
+    assert.equal(job.id, id);
+    assert.equal(job.env.APP_KEY, secret.value);
+    assert.equal((await worker(release, { id, state: "SUCCEEDED" })).status, 204);
+    return job;
+  }
+  await approve(promotion.id);
+  const rollback = { kind: "ROLLBACK", sourceId: promotion.id };
+  await request(runs, "POST", 409, rollback);
+  const second = await request(runs, "POST", 201, { ...ci, sha: "b".repeat(40) });
+  assert.equal((await worker(build)).status, 200);
+  assert.equal((await worker(build, { ...finish, id: second.id })).status, 204);
+  await approve((await request(runs, "POST", 201, { ...deploy, sourceId: second.id })).id);
+  assert.equal((await approve((await request(runs, "POST", 201, rollback)).id)).sha, ci.sha);
+  await request(delivery + "/variables", "PUT", 204, { ...secret, value: null });
+  const failed = await request(runs, "POST", 201, { ...ci, sha: "c".repeat(40) });
+  assert.equal((await worker(build)).status, 200);
+  assert.equal((await worker(build, { id: failed.id, state: "FAILED", buildNumber: 13 })).status, 409);
+  await request(runs + "/" + failed.id, "POST", 409, { decision: "cancel" });
+  await request(runs + "/" + failed.id, "POST", 204, { decision: "abandon" });
+  assert.equal((await worker(build, { ...finish, id: failed.id })).status, 409);
+  await request(runs, "POST", 409, { ...deploy, sourceId: failed.id });
   assert.equal((await request(repoPath + "/branches"))[0].name, "main");
   assert.equal((await request(repoPath + "/commits?branch=feature%2Fa"))[0].title, "Test");
   assert.equal((await request("/repositories/" + privateRepo.id + "/pulls"))[0].state, "merged");
@@ -172,6 +241,8 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   cookie = member.cookie;
   await request(projectPath, "GET", 403);
   workspace = member.workspace;
+  await request(delivery, "GET", 404);
+  await request(runs, "POST", 404, ci);
   assert.equal((await request("/entries")).length, 0);
   await request(entry + "/copy", "POST", 404, { projectId: null, title: "Blocked" });
   await request("/entries", "POST", 409, { ...fields, kind: "CHECKLIST", projectId: p.id });
@@ -188,6 +259,8 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   await request(members + "/" + owner.id, "DELETE", 404);
   cookie = member.cookie;
   await request(projectPath);
+  await request(delivery);
+  await request(runs, "POST", 403, ci);
   await request(entry, "DELETE", 403, { version: 2 });
   await request(repoPath, "DELETE", 403);
   await request("/repositories/discover", "GET", 403);
@@ -198,12 +271,17 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   await request(target, "PATCH", 200, { role: "EDITOR" });
   cookie = member.cookie;
   await request(path, "PATCH", 200, { status: "IN_PROGRESS" });
+  await request(delivery + "/variables", "PUT", 403, secret);
+  const review = await request(runs, "POST", 201, { ...deploy, target: "production" });
+  await request(runs + "/" + review.id, "POST", 403, { decision: "approve" });
+  await request(runs + "/" + review.id, "POST", 204, { decision: "cancel" });
   await request("/repositories", "POST", 403, privateInput);
   await request(entry, "PUT", 200, { ...fields, version: 2 });
   await request(target, "DELETE", 403);
   cookie = owner.cookie;
   await request(target, "DELETE", 204);
   cookie = member.cookie;
+  await request(delivery, "GET", 403);
   await request(projectPath, "GET", 403);
   await request("/auth/logout", "POST", 204);
   await request("/auth/session", "GET", 401);
@@ -218,6 +296,8 @@ test("project and task lifecycle against migrated PostgreSQL", async t => {
   for (const record of [template, copy, doc]) {
     await request("/entries/" + record.id, "DELETE", 204, { version: 1 });
   }
+  await request(projectPath, "DELETE", 409);
+  await db.deliveryRun.deleteMany({ where: { workspaceId: owner.workspace, projectId: p.id } });
   await request(projectPath, "DELETE", 204);
   await request(projectPath, "GET", 404);
   await db.session.updateMany({ where: { userId: owner.id }, data: { expiresAt: new Date(0) } });

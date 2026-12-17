@@ -77,6 +77,8 @@ model Project {
   tasks       Task[]
   entries     Entry[]
   repositories Repository[]
+  runs DeliveryRun[]
+  variables DeliveryVariable[]
 
   @@unique([workspaceId, name])
   @@unique([workspaceId, id])
@@ -106,6 +108,57 @@ model Repository {
   private     Boolean
 
   @@unique([workspaceId, projectId, githubId])
+}
+
+enum RunKind {
+  CI
+  DEPLOY
+  ROLLBACK
+}
+
+enum RunState {
+  REVIEW
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+model DeliveryRun {
+  id String @id @default(uuid()) @db.Uuid
+  projectId String @db.Uuid
+  workspaceId String @db.Uuid
+  project Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  githubId String
+  repository String
+  sha String
+  kind RunKind
+  state RunState
+  target String
+  sourceId String? @db.Uuid
+  requester String @db.Uuid
+  approver String? @db.Uuid
+  createdAt DateTime @default(now())
+  queuedAt DateTime?
+  startedAt DateTime?
+  finishedAt DateTime?
+  buildNumber Int?
+
+  @@index([workspaceId, projectId, createdAt])
+}
+
+model DeliveryVariable {
+  id String @id @default(uuid()) @db.Uuid
+  workspaceId String @db.Uuid
+  projectId String @db.Uuid
+  project Project @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Restrict)
+  target String
+  name String
+  encrypted String
+  updatedAt DateTime @updatedAt
+
+  @@unique([workspaceId, projectId, target, name])
 }
 
 enum EntryKind {

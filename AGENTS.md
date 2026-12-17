@@ -1,0 +1,23 @@
+# DevOrbit engineering guide
+
+These instructions apply throughout this repository.
+
+## Scope and architecture
+
+- Build in small, independently verifiable phases. Follow ROADMAP.md and the current task. Keep future features out of the active phase.
+- Keep Next.js App Router UI in apps/web and Express REST endpoints in apps/api. Use strict TypeScript, meaningful names and focused reusable modules. Prefer server components unless browser state or interaction is needed.
+- Keep the Express app separate from the process listener. Validate inputs and configuration, handle failures explicitly and return safe errors. Never commit credentials, log secrets or expose private configuration in client code. Update environment examples when configuration changes.
+- Use PostgreSQL through Prisma when persistence is introduced. Add Redis, BullMQ, Socket.IO and provider SDKs only when a feature requires them. Keep AI optional and contextual.
+- Use compatible stable packages and commit the npm lockfile. Avoid redundant abstractions and dependencies.
+
+## Interface
+
+- Design for developers. Use compact headers, clear hierarchy, practical tables, sidebars, panels and split views. Keep copy concise and action labels specific.
+- Use Tailwind, local shadcn/ui components, Lucide React icons, Inter for UI and JetBrains Mono for code. Share theme tokens. Support light and dark modes, mobile layouts, keyboard navigation, accessible names and visible focus.
+- Never use emojis in the interface. Avoid decorative gradients, glass effects, glows, excessive cards, oversized headings, welcome banners and gratuitous animation.
+- Show real API results or honest empty, loading, failed and planned states. Label any samples explicitly. Never fabricate metrics, integration status or working controls.
+- Keep page definitions in apps/web/src/lib/navigation.ts. When replacing a placeholder with its own route, exclude it from the dynamic page's static parameters.
+
+## Verification
+
+Run npm run lint, npm run typecheck and npm test from the root. Add relevant tests for each change. Check affected routes and interactions locally, including both themes and narrow screens for UI changes. Keep README.md, AGENTS.md and ROADMAP.md aligned with actual behavior. Report unresolved checks and architectural decisions.

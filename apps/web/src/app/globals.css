@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f9fafc;
+  --sidebar: #f3f4f8;
+  --card: #fff;
+  --border: #dedfe7;
+  --foreground: #191a23;
+  --muted: #636676;
+  --nav: #474956;
+  --accent: #eaeaf1;
+  --selected: #e7e4ff;
+  --brand: #5942ce;
+  --ok: #087957;
+}
+.dark {
+  --background: #0e0f13;
+  --sidebar: #121318;
+  --card: #15161c;
+  --border: #2a2c35;
+  --foreground: #f2f2f6;
+  --muted: #999dab;
+  --nav: #bfc1cc;
+  --accent: #21232d;
+  --selected: #292442;
+  --brand: #ac9aff;
+  --ok: #59d6a3;
+}
+@theme inline {
+  --font-sans: "Inter Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted);
+  --color-nav: var(--nav);
+  --color-accent: var(--accent);
+  --color-selected: var(--selected);
+  --color-brand: var(--brand);
+  --color-primary: #7054e8;
+  --color-primary-foreground: white;
+  --color-ok: var(--ok);
+}
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  h1 { @apply text-2xl font-semibold tracking-tight; }
+  h2 { @apply font-semibold; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  svg.lucide { stroke-width: 1.8; }
+}
+@layer components {
+  .panel { @apply rounded-lg border bg-card; }
+}

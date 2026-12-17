@@ -3,6 +3,7 @@ import "@fontsource-variable/jetbrains-mono/index.css";
 import "./globals.css";
 import { ThemeProvider } from "next-themes";
 import { Shell } from "@/components/shell";
+import { AccountGate } from "@/components/account";
 
 export const metadata = { title: { default: "Overview · DevOrbit", template: "%s · DevOrbit" } };
 
@@ -11,7 +12,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body>
         <ThemeProvider attribute="class" defaultTheme="dark" disableTransitionOnChange>
-          <Shell>{children}</Shell>
+          <AccountGate><Shell>{children}</Shell></AccountGate>
         </ThemeProvider>
       </body>
     </html>

@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { pages } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
+import { AccountMenu } from "./account";
 
 function Sidebar({ compact = false, close }: { compact?: boolean; close?: () => void }) {
   const path = usePathname();
@@ -109,9 +110,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </Dialog.Portal>
           </Dialog.Root>
           <Button variant="ghost" size="icon" className="hidden md:flex" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={() => setCompact(!compact)}><PanelLeft/></Button>
-          <span className="hidden border-l pl-4 text-muted-foreground sm:inline">Workspace</span>
-          <span className="mx-1 hidden text-muted-foreground sm:inline">/</span>
-          <span className="mr-auto truncate font-medium">{current?.title ?? "Page unavailable"}</span>
+          <AccountMenu/>
+          <span className="mr-auto truncate font-medium"><span className="hidden lg:inline">{current?.title ?? "Page unavailable"}</span></span>
           <NavigationSearch/>
           <Button variant="ghost" size="icon" aria-label="Toggle color theme" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
             <Sun className="hidden dark:block"/><Moon className="dark:hidden"/>

@@ -5,15 +5,16 @@ export type Project = RecordBase & { name: string; total: number; done: number }
 export type Task = RecordBase & { title: string; projectId: string; status: Status };
 export type Editor = { resource: "projects" | "tasks"; item?: Project | Task; deleting?: boolean };
 
-export function request<T>(path: string): Promise<T>;
-export function request(path: string, options: RequestInit): Promise<void>;
-export async function request(path: string, options?: RequestInit): Promise<unknown> {
+export async function request<T = void>(workspaceId: string, path: string, options?: RequestInit): Promise<T> {
   const response = await fetch("/api/" + path, {
-    cache: "no-store", signal: AbortSignal.timeout(10000), ...options
+    cache: "no-store", signal: AbortSignal.timeout(10000), ...options,
+    headers: { "X-Workspace-Id": workspaceId, "Content-Type": "application/json" }
   });
   if (!response.ok) {
+    if ([401, 403].includes(response.status)) window.dispatchEvent(new Event("session-change"));
     const body = await response.json().catch(() => null);
     throw new Error(body?.error || "Could not reach the workspace. Try again.");
   }
-  if (!options) return response.json();
+  if (response.status === 204) return undefined as T;
+  return response.json();
 }

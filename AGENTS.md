@@ -20,6 +20,8 @@ These instructions apply throughout this repository.
 
 ## Verification
 
+Treat Express as the authorization boundary. Scope every project and task query by a verified membership. Keep provider credentials server-side and never persist OAuth access tokens or raw session cookies. Do not auto-link provider identities. Exercise cross-workspace access, revocation and viewer restrictions in integration tests.
+
 Use the migrations under apps/api/prisma. Keep the web and API servers bound to loopback until access controls exist. Run integration tests only with a dedicated TEST_DATABASE_URL ending in _test. Never reset a developer database for testing. Preserve the restriction against deleting projects with tasks.
 
 Run npm run lint, npm run typecheck and npm test from the root. Add relevant tests for each change. Check affected routes and interactions locally, including both themes and narrow screens for UI changes. Keep README.md, AGENTS.md and ROADMAP.md aligned with actual behavior. Report unresolved checks and architectural decisions.

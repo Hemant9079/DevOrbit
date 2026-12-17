@@ -1,9 +1,12 @@
 import { Router, type ErrorRequestHandler } from "express";
-import { Prisma, PrismaClient, Status } from "@prisma/client";
+import { Prisma, Status } from "@prisma/client";
+import { db } from "./db";
+import { requireUser } from "./oauth";
+import { requireWorkspace } from "./team";
 import { z } from "zod";
 
-export const db = new PrismaClient();
 export const work = Router();
+work.use(["/projects", "/tasks"], requireUser, requireWorkspace);
 const id = z.uuid();
 const description = z.string().trim().max(2000).optional();
 const project = z.strictObject({ name: z.string().trim().min(1).max(100), description });
@@ -15,27 +18,28 @@ const orderBy = { updatedAt: "desc" } as const;
 
 work.get("/projects", async (_req, res) => {
   const projects = await db.project.findMany({
-    orderBy, include: { tasks: { select: { status: true } } }
+    where: { workspaceId: res.locals.workspaceId }, orderBy, include: { tasks: { select: { status: true } } }
   });
   res.json(projects.map(({ tasks, ...item }) => ({
     ...item, total: tasks.length, done: tasks.filter(t => t.status === "DONE").length
   })));
 });
 work.post("/projects", async (req, res) => {
-  res.status(201).json(await db.project.create({ data: project.parse(req.body) }));
+  res.status(201).json(await db.project.create({ data: { ...project.parse(req.body), workspaceId: res.locals.workspaceId } }));
 });
 work.get("/projects/:id", async (req, res) => {
-  res.json(await db.project.findUniqueOrThrow({ where: { id: id.parse(req.params.id) } }));
+  res.json(await db.project.findUniqueOrThrow({ where: { id: id.parse(req.params.id), workspaceId: res.locals.workspaceId } }));
 });
 work.patch("/projects/:id", async (req, res) => {
   const data = project.partial().refine(nonempty).parse(req.body);
-  res.json(await db.project.update({ where: { id: id.parse(req.params.id) }, data }));
+  res.json(await db.project.update({ where: { id: id.parse(req.params.id), workspaceId: res.locals.workspaceId }, data }));
 });
 work.delete("/projects/:id", async (req, res) => {
   const key = id.parse(req.params.id);
-  const result = await db.project.deleteMany({ where: { id: key, tasks: { none: {} } } });
+  const where = { id: key, workspaceId: res.locals.workspaceId };
+  const result = await db.project.deleteMany({ where: { ...where, tasks: { none: {} } } });
   if (!result.count) {
-    await db.project.findUniqueOrThrow({ where: { id: key } });
+    await db.project.findUniqueOrThrow({ where });
     res.status(409).json({ error: "Move or delete this project's tasks first." });
     return;
   }
@@ -44,20 +48,20 @@ work.delete("/projects/:id", async (req, res) => {
 
 work.get("/tasks", async (req, res) => {
   const where = task.pick({ projectId: true, status: true }).partial().parse(req.query);
-  res.json(await db.task.findMany({ where, orderBy }));
+  res.json(await db.task.findMany({ where: { ...where, workspaceId: res.locals.workspaceId }, orderBy }));
 });
 work.post("/tasks", async (req, res) => {
-  res.status(201).json(await db.task.create({ data: task.parse(req.body) }));
+  res.status(201).json(await db.task.create({ data: { ...task.parse(req.body), workspaceId: res.locals.workspaceId } }));
 });
 work.get("/tasks/:id", async (req, res) => {
-  res.json(await db.task.findUniqueOrThrow({ where: { id: id.parse(req.params.id) } }));
+  res.json(await db.task.findUniqueOrThrow({ where: { id: id.parse(req.params.id), workspaceId: res.locals.workspaceId } }));
 });
 work.patch("/tasks/:id", async (req, res) => {
   const data = task.partial().refine(nonempty).parse(req.body);
-  res.json(await db.task.update({ where: { id: id.parse(req.params.id) }, data }));
+  res.json(await db.task.update({ where: { id: id.parse(req.params.id), workspaceId: res.locals.workspaceId }, data }));
 });
 work.delete("/tasks/:id", async (req, res) => {
-  await db.task.delete({ where: { id: id.parse(req.params.id) } });
+  await db.task.delete({ where: { id: id.parse(req.params.id), workspaceId: res.locals.workspaceId } });
   res.sendStatus(204);
 });
 
@@ -70,7 +74,7 @@ export const handleError: ErrorRequestHandler = (error, req, res, next) => {
   } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
     res.status(404).json({ error: "This record no longer exists." });
   } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-    res.status(409).json({ error: "That project name is already in use." });
+    res.status(409).json({ error: req.path.startsWith("/workspaces") ? "Already a member." : "That project name is already in use." });
   } else if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
     res.status(409).json({ error: req.method === "DELETE"
       ? "Move or delete this project's tasks first." : "Choose an existing project." });

@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useState, type FormEvent } from "react";
 import { type Editor, type Project, request, statuses } from "@/lib/work";
 import { Button } from "./ui/button";
+import { useAccount } from "./account";
 
 type Props = {
   editor: Editor;
@@ -13,6 +14,7 @@ type Props = {
 
 export function WorkEditor({ editor, projects, projectId, close, saved }: Props) {
   const { resource, item, deleting } = editor;
+  const { active } = useAccount();
   const isTask = resource === "tasks";
   const task = item && "title" in item ? item : undefined;
   const label = isTask ? "task" : "project";
@@ -30,7 +32,7 @@ export function WorkEditor({ editor, projects, projectId, close, saved }: Props)
     setBusy(true);
     setError("");
     try {
-      await request(resource + (item ? "/" + item.id : ""), {
+      await request(active.workspace.id, resource + (item ? "/" + item.id : ""), {
         method: deleting ? "DELETE" : item ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: deleting ? undefined : JSON.stringify(data),

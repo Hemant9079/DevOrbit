@@ -6,6 +6,7 @@ import { ArrowRight, FolderKanban, ListChecks, Pencil, Plus, Trash2 } from "luci
 import { type Editor, type Project, type Task, statuses, request } from "@/lib/work";
 import { Button } from "./ui/button";
 import { WorkEditor } from "./work-editor";
+import { useAccount } from "./account";
 
 type Props = {
   mode: "projects" | "tasks" | "overview";
@@ -21,18 +22,21 @@ export function Workspace({ mode, initialProject = "", children }: Props) {
   const [projectId, setProjectId] = useState(initialProject);
   const [status, setStatus] = useState("");
   const overview = mode === "overview";
+  const { active } = useAccount();
+  const workspaceId = active.workspace.id;
+  const writable = active.role !== "VIEWER";
   const taskView = mode === "tasks";
 
   useEffect(() => {
     let current = true;
     Promise.all([
-      request<Project[]>("projects"),
-      mode === "projects" ? [] : request<Task[]>("tasks")
+      request<Project[]>(workspaceId, "projects"),
+      mode === "projects" ? [] : request<Task[]>(workspaceId, "tasks")
     ]).then(([projects, tasks]) => {
       if (current) setData({ projects, tasks });
     }).catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [revision, mode]);
+  }, [revision, mode, workspaceId]);
 
   function refresh() {
     setEditor(undefined);
@@ -54,13 +58,14 @@ export function Workspace({ mode, initialProject = "", children }: Props) {
     (!selected || task.projectId === selected) && (!status || task.status === status));
   const needsProject = taskView && !projects.length;
   const createTask = taskView && !needsProject;
-  const create = (
+  const create = writable && (
     <Button onClick={() => setEditor({ resource: createTask ? "tasks" : "projects" })}>
       <Plus/>{createTask ? "Create task" : "Create project"}
     </Button>
   );
 
   function actions(item: Project | Task, name: string) {
+    if (!writable) return null;
     const resource = "name" in item ? "projects" : "tasks";
     return (
       <div className="flex shrink-0 gap-1">
@@ -96,7 +101,7 @@ export function Workspace({ mode, initialProject = "", children }: Props) {
         {!projects.length && <div className="flex flex-col items-center px-6 py-9 text-center">
           {children}
           <h3 className="font-semibold">No projects yet</h3>
-          <p className="mt-2 text-muted-foreground">Create a project to start tracking tasks.</p>
+          <p className="mt-2 text-muted-foreground">{writable ? "Create a project to start tracking tasks." : "Projects shared by your team will appear here."}</p>
           {overview && <div className="mt-5">{create}</div>}
         </div>}
         {(overview ? projects.slice(0, 5) : projects).map(p => (
@@ -123,12 +128,13 @@ export function Workspace({ mode, initialProject = "", children }: Props) {
             </span>
           </h2>
           {!filtered.length && <p className="p-8 text-center text-muted-foreground">
-            {needsProject ? "Create a project before adding tasks." : tasks.length ? "No tasks match your filters." : "No tasks yet."}
+            {needsProject && writable ? "Create a project before adding tasks." : tasks.length ? "No tasks match your filters." : "No tasks yet."}
           </p>}
           {(overview ? filtered.slice(0, 5) : filtered).map(task => (
             <div key={task.id} className="flex items-center gap-3 border-b px-4 py-4 last:border-0 sm:px-5">
               <div className="min-w-0 flex-1">
-                <button className="text-left font-medium wrap-anywhere hover:text-brand" onClick={() => setEditor({ resource: "tasks", item: task })}>{task.title}</button>
+                {writable ? <button className="text-left font-medium wrap-anywhere hover:text-brand" onClick={() => setEditor({ resource: "tasks", item: task })}>{task.title}</button>
+                  : <span className="font-medium wrap-anywhere">{task.title}</span>}
                 <p className="mt-1 truncate text-xs text-muted-foreground">{names.get(task.projectId)}</p>
                 {!overview && task.description && <p className="mt-2 line-clamp-2 text-xs wrap-anywhere text-muted-foreground">{task.description}</p>}
               </div>

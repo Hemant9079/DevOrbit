@@ -4,9 +4,39 @@ import { randomUUID, createHash, randomInt } from "node:crypto";
 import { once } from "node:events";
 import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
-import { writeFile, unlink } from "node:fs/promises";
+import { writeFile, unlink, mkdtemp, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+test("read-only inventory filters, schema validation and redaction", async () => {
+  const { inventory } = await import("../src/infrastructure");
+  const project = randomUUID();
+  const docker = await inventory("docker", project, "true", async (command, args) => {
+    assert.equal(command, "docker");
+    assert.equal(args[1], "ls");
+    assert.ok(args.includes("label=devorbit.project=" + project));
+    return JSON.stringify(args[0] === "image"
+      ? { Repository: "fixture", Tag: "v1", ID: "123", Size: "5MB" }
+      : { Names: "web", State: "running", Image: "fixture:v1", Command: "private", Labels: "private" });
+  });
+  assert.equal(docker[0].state, "running");
+  assert.equal(docker[1].name, "fixture:v1");
+  assert.ok(!JSON.stringify(docker).includes("private"));
+  const aws = await inventory("aws", project, "us-east-1", async (command, args) => {
+    assert.equal(command, "aws");
+    assert.equal(args[1], "describe-instances");
+    assert.ok(args.includes("Name=tag:devorbit.project,Values=" + project));
+    return JSON.stringify([["i-123", "t3.micro", "stopped"]]);
+  });
+  assert.equal(aws[0].state, "stopped");
+  await assert.rejects(inventory("aws", project, "us-east-1", async () => "invalid"));
+  const terraform = await inventory("terraform", project, tmpdir(), async (command, args) => {
+    assert.equal(command, "terraform");
+    assert.deepEqual(args, ["state", "list"]);
+    return 'module.web[0].aws_instance.app["private"]';
+  });
+  assert.equal(terraform[0].name, "module.web[*].aws_instance.app[*]");
+});
 
 test("workspace, source, documents and delivery lifecycle against migrated PostgreSQL", async t => {
   const url = process.env.TEST_DATABASE_URL;
@@ -126,6 +156,23 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   }
   await request("/projects", "POST", 400, { name: " " });
   const p = await request("/projects", "POST", 201, { name });
+  const infra = "/infrastructure/" + p.id + "/";
+  const folder = await mkdtemp(join(tmpdir(), "devorbit-playbooks-"));
+  const file = join(folder, "site.yml");
+  await writeFile(file, "private contents");
+  t.after(async () => { await unlink(file); await rmdir(folder); });
+  process.env.INFRA_PROJECT_ID = randomUUID();
+  process.env.INFRA_ANSIBLE_DIR = folder;
+  assert.equal((await request(infra + "ansible")).configured, false);
+  process.env.INFRA_PROJECT_ID = p.id;
+  process.env.INFRA_TERRAFORM_DIR = "relative";
+  const unavailable = await request(infra + "terraform", "GET", 502);
+  assert.ok(!JSON.stringify(unavailable).includes("relative"));
+  const snapshot = await request(infra + "ansible");
+  assert.equal(snapshot.resources[0].name, "site.yml");
+  assert.ok(!JSON.stringify(snapshot).includes("private contents"));
+  await request(infra + "unknown", "GET", 400);
+  await request(infra + "ansible", "POST", 404);
   await request("/projects", "POST", 409, { name });
   const projectPath = "/projects/" + p.id;
   await request(projectPath, "PATCH", 200, { description: "Planning" });
@@ -242,6 +289,7 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(projectPath, "GET", 403);
   workspace = member.workspace;
   await request(delivery, "GET", 404);
+  await request(infra + "ansible", "GET", 404);
   await request(runs, "POST", 404, ci);
   assert.equal((await request("/entries")).length, 0);
   await request(entry + "/copy", "POST", 404, { projectId: null, title: "Blocked" });
@@ -260,6 +308,8 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   cookie = member.cookie;
   await request(projectPath);
   await request(delivery);
+  await request(infra + "ansible");
+  await request(infra + "ansible", "POST", 403);
   await request(runs, "POST", 403, ci);
   await request(entry, "DELETE", 403, { version: 2 });
   await request(repoPath, "DELETE", 403);
@@ -282,6 +332,7 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(target, "DELETE", 204);
   cookie = member.cookie;
   await request(delivery, "GET", 403);
+  await request(infra + "ansible", "GET", 403);
   await request(projectPath, "GET", 403);
   await request("/auth/logout", "POST", 204);
   await request("/auth/session", "GET", 401);

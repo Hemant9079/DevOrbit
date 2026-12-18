@@ -106,6 +106,21 @@ The API uses PostgreSQL as a durable pull queue. One API instance binds one trus
 
 Each scheduled job claims at most one run per minute via POST /worker/claim and reports its result to POST /worker/finish with a bearer token and Jenkins build number. There is no automatic replay. If a worker disappears, stop the external job and reconcile the target first. **Mark failed** only changes the DevOrbit record. No logs, automatic pushes, cloud provisioning or live status streaming are included.
 
+## Infrastructure setup
+
+Phase 6 starts with a read-only inventory. Link one project per API instance by setting INFRA_PROJECT_ID in apps/api/.env to the UUID returned by GET /api/projects. Every workspace member can read the bound inventory. Leave unused sources blank or disabled. Restart the API after configuration.
+
+| Source | API host configuration | Visible data |
+| --- | --- | --- |
+| Docker | Set INFRA_DOCKER=true with Docker CLI and a trusted context. Label containers and images individually with devorbit.project equal to the project UUID. | Container name, image and state. Image repository, tag, ID and size. |
+| AWS | Set INFRA_AWS_REGION and configure AWS CLI v2 with a dedicated identity permitted to describe EC2 instances. Use the devorbit.project tag with the UUID. | Matching EC2 IDs, types, region and state. |
+| Terraform | Set INFRA_TERRAFORM_DIR to an absolute, trusted, initialized directory dedicated to the project. Install Terraform and configure read access to the selected state. | Resource addresses from terraform state list with instance keys masked. |
+| Ansible | Set INFRA_ANSIBLE_DIR to an absolute, dedicated playbook directory. | Top-level YAML filenames only. No playbook parsing or execution. |
+
+Use a trusted PATH, protected directories and least-privilege read access. Keep untrusted checkouts away from provider configuration. Docker access should use a restricted read-only proxy where possible. Resource names and filenames must be safe to share with workspace members.
+
+Open Infrastructure, choose the project and select a source. Refresh makes a new request. GET /api/infrastructure/{projectId}/{docker|aws|terraform|ansible} checks membership before reading. Provider calls time out after seven seconds with a 1 MiB output limit per command. Inventory is read on demand and is not stored. No infrastructure changes or AWS deployments are available in this increment.
+
 ## Checks and builds
 
 Tests simulate both external providers, then use real HTTP requests and the isolated PostgreSQL test database. For live verification, sign in with each configured provider, check the account in Settings, switch workspaces, sign out and confirm protected data is inaccessible.

@@ -18,6 +18,10 @@ These instructions apply throughout this repository.
 - Show real API results or honest empty, loading, failed and planned states. Label any samples explicitly. Never fabricate metrics, integration status or working controls.
 - Keep page definitions in apps/web/src/lib/navigation.ts. When replacing a placeholder with its own route, exclude it from the dynamic page's static parameters.
 
+## Infrastructure
+
+Keep inventory read-only. Require verified workspace membership and an explicit server-side project binding before provider access. Accept no executable, path, region or arbitrary command from the browser. Restrict Docker and EC2 reads by project label or tag. Keep raw state, provider diagnostics, variable values and playbook contents out of API responses. Use fixtures for tests. Require explicit approval before any future infrastructure mutation.
+
 ## Delivery
 
 Keep worker routes off the Next.js proxy. Use independent machine credentials for CI and releases. Never send variables to CI or return values to the browser. Keep Jenkins executables and credentials outside untrusted checkouts. Preserve the approved target, successful source revision and immutable run history. Serialize claims and target changes. Require owner approval for deployments and rollbacks. Never use real release targets during tests.

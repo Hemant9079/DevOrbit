@@ -6,8 +6,8 @@ Parameters:
   PublicSubnetId:
     Type: AWS::EC2::Subnet::Id
   UbuntuImage:
-    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+    Type: AWS::EC2::Image::Id
+    Description: Reviewed regional Ubuntu 24.04 amd64 AMI from the staging preflight
   ReviewerIPv4:
     Type: String
     Description: Single trusted egress IPv4 address without a CIDR suffix

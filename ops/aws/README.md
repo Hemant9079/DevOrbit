@@ -8,17 +8,35 @@ Obtain explicit owner approval for the AWS account, region, cost, network, revie
 
 Use an existing public subnet with an internet gateway route and DNS resolution. Confirm outbound package, SSM and ACME connectivity. Supply the matching VPC and subnet IDs, a single trusted public IPv4 without /32, and the ID and name of an authoritative public Route 53 zone. Check that staging.<zone> is unused, including AAAA and CNAME records. Check CAA permits Let's Encrypt. Never use a production hostname. The example below uses reserved placeholders.
 
-## Host review
+## First deployment preflight
 
-Set VPC, SUBNET, REVIEWER_IP, ZONE_ID and ZONE_NAME in the operator shell. Verify the caller and prepare a change set only after approval. From the project root run
+Run from the repository root with Node 22.14+ and AWS CLI v2. Test the input format and failure cases without an AWS session.
 
 ```bash
-export AWS_REGION=ap-south-1
-aws sts get-caller-identity
+node --env-file=ops/aws/.env.example ops/aws/preflight.mjs
+node --test ops/aws/preflight.test.mjs
+```
+
+Copy ops/aws/.env.example to the ignored ops/aws/.env and replace every example with the intended target. Keep credentials outside this file. Use a temporary local AWS SSO session and select its profile with AWS_PROFILE. Existing shell variables override Node environment-file values, so use a clean shell. To check the target without writing changes run
+
+```bash
+node --env-file=ops/aws/.env ops/aws/preflight.mjs --live
+```
+
+The first-host check verifies the expected account before reading the subnet, VPC DNS support, effective default route, public zone and exact staging record. It validates the template and looks up the regional Canonical Ubuntu image. It fails on an occupied name, including an existing staging deployment. It cannot confirm public delegation, CAA policy, network ACLs, available quotas, deployment permissions or cost. Review those separately. Do not run --live in CI.
+
+Record the intended account, region, VPC and subnet, reviewer IP, domain, reviewed UbuntuImage, revision (`git rev-parse HEAD`), monthly budget and rollback plan in the private approval request. Keep the same AMI for DNS publication. A successful check grants no permission to deploy.
+
+## Host review
+
+Export the same reviewed target variables in the operator shell and set UBUNTU_IMAGE to the reviewed ami- identifier. Verify the caller and prepare a change set only after approval. From the project root run
+
+```bash
+test "$(aws sts get-caller-identity --region "${AWS_REGION:?}" --query Account --output text)" = "${STAGING_ACCOUNT_ID:?}" || exit 1
 aws cloudformation deploy --no-execute-changeset \
   --stack-name devorbit-staging --template-file ops/aws/staging.yaml \
   --capabilities CAPABILITY_IAM \
-  --parameter-overrides VpcId="${VPC:?}" PublicSubnetId="${SUBNET:?}" \
+  --region "$AWS_REGION" --parameter-overrides UbuntuImage="${UBUNTU_IMAGE:?}" VpcId="${VPC:?}" PublicSubnetId="${SUBNET:?}" \
     ReviewerIPv4="${REVIEWER_IP:?}" ZoneId="${ZONE_ID:?}" ZoneName="${ZONE_NAME:?}" PublishDNS=no
 ```
 

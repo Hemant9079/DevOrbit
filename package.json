@@ -7,6 +7,12 @@
   "engines": {
     "node": ">=22.14.0"
   },
+  "overrides": {
+    "@prisma/config@6.19.3": {
+      "deepmerge-ts": "8.0.2",
+      "effect": "3.22.6"
+    }
+  },
   "scripts": {
     "dev": "concurrently -k -n web,api \"npm run dev -w apps/web\" \"npm run dev -w apps/api\"",
     "build": "npm run build --workspaces",

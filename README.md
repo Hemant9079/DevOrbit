@@ -170,11 +170,16 @@ DevOrbit does not persist prompts or suggestions unless a person explicitly save
 
 ## Checks and builds
 
+[Verify DevOrbit](.github/workflows/verify.yml) runs on pull requests targeting `main` and pushes to `main`. Each job installs from the lockfile, checks production dependencies for high or critical advisories, generates Prisma Client, applies migrations to disposable PostgreSQL 18, and runs the checks below. It uses no deployment or provider credentials. The workflow also checks the Jenkins and Nagios scripts for syntax errors.
+
+The root npm overrides are scoped to `@prisma/config@6.19.3`. They select `deepmerge-ts@8.0.2` and `effect@3.22.6` to address [GHSA-ggr8-5vv4-36mx](https://github.com/advisories/GHSA-ggr8-5vv4-36mx) and [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw). Review these pins on every Prisma update. Remove them once the upstream versions pass the audit and migration checks on their own.
+
 The integration suite sets the test connection before loading Prisma and checks the connected database name before writing. Use a distinct database name ending in `_test`. A clean verification environment needs only TEST_DATABASE_URL after installing packages and generating Prisma Client. Run `npm run db:test -w apps/api` to apply the test migrations first.
 
 Tests use local HTTP requests, PostgreSQL and simulated provider responses. For live verification, sign in with each configured provider, check the account in Settings, switch workspaces, sign out and confirm protected data is inaccessible.
 
 ```sh
+npm audit --omit=dev --audit-level=high
 npm run lint
 npm run typecheck
 npm test

@@ -44,4 +44,6 @@ Keep repository access read-only. Restrict installation discovery and private li
 
 Set the test database connection before importing any module that loads Prisma. Verify the connected database name before writing fixtures. The integration suite must work with TEST_DATABASE_URL alone.
 
+For Prisma updates, review the scoped npm overrides, install from the lockfile, regenerate the client, verify test migrations and run the production dependency audit. Keep pull-request checks isolated from live credentials and production infrastructure.
+
 Run npm run lint, npm run typecheck and npm test from the root. Run the Next.js build separately from type generation. Add relevant tests for each change. Check affected routes and interactions locally, including both themes and narrow screens for UI changes. Keep README.md, AGENTS.md and ROADMAP.md aligned with actual behavior. Report unresolved checks and architectural decisions.

@@ -2,9 +2,11 @@
 
 DevOrbit brings planning, source review, documentation, delivery, infrastructure inventory, monitoring and optional troubleshooting into one workspace. The eight phases are integrated on `main`. Keep both servers on loopback during local development. See the [production readiness checklist](ROADMAP.md#production-readiness) before deploying.
 
-## Docker staging
+## Free local staging
 
-See the [Mumbai staging cost estimate and deployment plan](ops/aws/COSTS.md) for pricing assumptions, operating schedules and approval steps.
+Use the [free deployment plan](ops/aws/COSTS.md#free-deployment-plan) with native Node.js and PostgreSQL. No new paid resources or subscriptions are permitted. The [Mumbai estimate](ops/aws/COSTS.md#aws-comparison-only) is for comparison only.
+
+## Optional Docker and deferred cloud staging
 
 Before requesting a live deployment, follow the [first deployment preflight](ops/aws/README.md#first-deployment-preflight). Input validation runs offline by default. AWS reads require an explicit --live flag and a local session.
 

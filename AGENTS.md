@@ -28,7 +28,7 @@ Keep /telemetry off the web proxy. Use separate ingestion credentials for logs a
 
 ## Infrastructure
 
-Keep ops/aws/COSTS.md aligned with the staging template. Recheck regional rates and retained resource charges when sizing or networking changes. Obtain owner approval before creating any paid resources.
+Use only free resources and software. Prefer native local checks. If a service can incur charges, use a free alternative. Do not rely on trials, expiring credits or unverified quotas. Keep AWS deployment deferred and ops/aws/COSTS.md aligned with the template for comparison only. Skip metered hosted runs when free execution cannot be confirmed. A change to this policy and explicit owner approval are required before spending.
 
 Use synthetic inputs for ops/aws/preflight.test.mjs. Keep preflight offline by default and restrict --live to operator-initiated reads. Keep the reviewed Ubuntu image ID fixed during DNS changes.
 

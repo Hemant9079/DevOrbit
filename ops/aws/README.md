@@ -4,7 +4,7 @@ Use one dedicated Linux host for the [Compose stack](../staging/README.md). Clou
 
 ## Before any change
 
-Review the [monthly cost scenarios and deployment plan](COSTS.md) with the owner. Confirm the operating schedule, budget and separately approved recovery costs before provisioning.
+AWS deployment is deferred under the free-only policy. Use the [local deployment plan](COSTS.md#free-deployment-plan). The following cloud instructions are reference material only.
 
 Obtain explicit owner approval for the AWS account, region, cost, network, reviewer IP, domain, deployment revision and change set. Use a dedicated staging account and role with temporary credentials. Budget for t3.large, 40 GiB gp3, public IPv4, Route 53, snapshots and transfer. Use Mumbai (ap-south-1) as a starting point for India-based users, subject to residency requirements. No region is hardcoded in the stack.
 

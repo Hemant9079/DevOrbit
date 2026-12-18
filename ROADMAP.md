@@ -20,5 +20,6 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 - [x] Confirm the first hosted workflow run on PR #1.
 - [x] Containerize the web and API, isolate PostgreSQL, gate startup on migrations and add Compose staging checks.
 - [ ] Review temporary dependency overrides when upgrading Prisma.
-- [ ] Provision a restricted staging host, configure HTTPS and provision staging-only credentials.
+- [x] Define the AWS staging stack, opt-in DNS record and HTTPS proxy with isolated CI coverage.
+- [ ] Approve and provision the AWS host, publish the owned staging domain, verify public TLS and configure staging-only credentials.
 - [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.

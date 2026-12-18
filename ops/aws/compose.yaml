@@ -1,0 +1,26 @@
+# Always load after the root compose.yaml on a Linux host.
+services:
+  db:
+    restart: unless-stopped
+  api:
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: https://${STAGING_HOST:?Set STAGING_HOST to the staging hostname}
+  web:
+    restart: unless-stopped
+  proxy:
+    image: caddy:2-alpine
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      STAGING_HOST: ${STAGING_HOST:?Set STAGING_HOST to the staging hostname}
+      STAGING_PORT: ${STAGING_PORT:-3300}
+    volumes:
+      - ./ops/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./ops/aws/issuer:/etc/caddy/issuer:ro
+      - certificates:/data
+    depends_on:
+      web:
+        condition: service_healthy
+volumes:
+  certificates:

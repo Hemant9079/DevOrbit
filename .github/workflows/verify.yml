@@ -14,19 +14,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: pipx run --spec 'cfn-lint>=1.40,<2' cfn-lint -r ap-south-1 -t ops/aws/staging.yaml
+
   containers:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       COMPOSE_PROJECT_NAME: devorbit-ci-${{ github.run_id }}
       STAGING_DB: devorbit_test
+      STAGING_HOST: staging.example.test
+      COMPOSE_FILE: compose.yaml:ops/aws/compose.yaml:ops/aws/test.yaml
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
       - run: node ops/staging/secrets.mjs
+      - run: docker compose -f compose.yaml -f ops/aws/compose.yaml run --rm --no-deps proxy caddy validate --config /etc/caddy/Caddyfile
       - run: docker compose up --build --detach --wait --wait-timeout 180
       - run: node ops/staging/smoke.mjs
+      - run: bash ops/aws/smoke.sh
+      - if: failure()
+        run: docker compose logs --tail 30 proxy
       - if: always()
         run: docker compose down --volumes
 

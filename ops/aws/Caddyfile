@@ -1,0 +1,8 @@
+{
+	admin off
+}
+
+https://{$STAGING_HOST} {
+	import /etc/caddy/issuer
+	reverse_proxy 127.0.0.1:{$STAGING_PORT}
+}

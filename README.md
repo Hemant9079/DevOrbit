@@ -2,6 +2,10 @@
 
 DevOrbit brings planning, source review, documentation, delivery, infrastructure inventory, monitoring and optional troubleshooting into one workspace. The eight phases are integrated on `main`. Keep both servers on loopback during local development. See the [production readiness checklist](ROADMAP.md#production-readiness) before deploying.
 
+## Public preview
+
+The [free preview guide](ops/preview/README.md) describes a single Render Free service with Neon Free PostgreSQL, GitHub ID restrictions and manual release checks. Use only accounts without payment methods. The Blueprint prepares a deployment and does not publish this checkout.
+
 ## Free local staging
 
 Use the [free deployment plan](ops/aws/COSTS.md#free-deployment-plan) with native Node.js and PostgreSQL. No new paid resources or subscriptions are permitted. The [Mumbai estimate](ops/aws/COSTS.md#aws-comparison-only) is for comparison only.

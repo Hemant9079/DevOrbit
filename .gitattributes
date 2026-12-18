@@ -1,2 +1,3 @@
 ops/staging/*.sh text eol=lf
 ops/aws/*.sh text eol=lf
+ops/preview/*.sh text eol=lf

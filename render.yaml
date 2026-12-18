@@ -1,0 +1,19 @@
+# Manual, invite-only preview. Never add payment details or paid services.
+services:
+  - type: web
+    name: devorbit-preview
+    runtime: node
+    branch: main
+    region: singapore
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: env -i PATH="$PATH" HOME="$HOME" NEXT_TELEMETRY_DISABLED=1 bash ops/preview/build.sh
+    startCommand: node ops/preview/start.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PREVIEW_DATABASE_URL
+        sync: false
+      - key: PREVIEW_GITHUB_IDS
+        sync: false

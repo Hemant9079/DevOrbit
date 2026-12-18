@@ -85,5 +85,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: node --test ops/preview/config.test.mjs
+      - run: node ops/preview/smoke.mjs
       - run: node --check ops/jenkins/worker.mjs
       - run: node --check ops/nagios/report.mjs

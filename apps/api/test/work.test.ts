@@ -51,6 +51,7 @@ test("read-only inventory filters, schema validation and redaction", async () =>
 test("workspace, source, documents and delivery lifecycle against migrated PostgreSQL", async t => {
   const site = "http://127.0.0.1:3000";
   process.env.APP_ORIGIN = site;
+  delete process.env.PREVIEW_GITHUB_IDS;
   for (const key of ["GITHUB", "GOOGLE"]) {
     process.env[key + "_CLIENT_ID"] = randomUUID();
     process.env[key + "_CLIENT_SECRET"] = randomUUID();
@@ -163,7 +164,21 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
     return { cookie, id: user.id, workspace };
   }
   assert.equal((await http(origin + "/projects")).status, 401);
+  process.env.PREVIEW_GITHUB_IDS = String(githubId);
   const owner = await login("github");
+  assert.equal((await http(origin + "/auth/google/start", { redirect: "manual" })).status, 503);
+  process.env.PREVIEW_GITHUB_IDS = String(githubId + 1);
+  const ownerSession = () => http(origin + "/auth/session", { headers: { cookie: owner.cookie } });
+  assert.equal((await ownerSession()).status, 401);
+  const deniedStart = await http(origin + "/auth/github/start", { redirect: "manual" });
+  const deniedTarget = new URL(deniedStart.headers.get("location")!);
+  challenge = deniedTarget.searchParams.get("code_challenge")!;
+  const denied = await http(origin + "/auth/github/callback?code=test&state=" + deniedTarget.searchParams.get("state"), {
+    redirect: "manual", headers: { cookie: deniedStart.headers.get("set-cookie")!.split(";")[0] },
+  });
+  assert.match(denied.headers.get("location")!, /failed/);
+  assert.ok(!denied.headers.getSetCookie().some(cookie => cookie.startsWith("devorbit=")));
+  delete process.env.PREVIEW_GITHUB_IDS;
   process.env.GITHUB_APP_WORKSPACE_ID = owner.workspace;
   const member = await login("google");
   assert.notEqual(owner.id, member.id);

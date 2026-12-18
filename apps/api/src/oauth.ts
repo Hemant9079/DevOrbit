@@ -35,6 +35,7 @@ const providers = {
 const providerName = z.enum(["github", "google"]);
 type Provider = z.infer<typeof providerName>;
 function config(provider: Provider) {
+  if (process.env.PREVIEW_GITHUB_IDS !== undefined && provider !== "github") return null;
   const id = process.env[provider.toUpperCase() + "_CLIENT_ID"]?.trim();
   const secret = process.env[provider.toUpperCase() + "_CLIENT_SECRET"]?.trim();
   if (!id || !secret) return null;
@@ -77,13 +78,18 @@ export const protectWrites: RequestHandler = (req, res, next) => {
   next();
 };
 
+function canAccessPreview(provider: string, subject: string) {
+  const allowed = process.env.PREVIEW_GITHUB_IDS;
+  return allowed === undefined || (provider === "github" && allowed.split(",").includes(subject));
+}
+
 export const requireUser: RequestHandler = async (req, res, next) => {
   const token = cookies(req)[sessionKey];
   const session = token && await db.session.findUnique({
     where: { digest: digest(token), expiresAt: { gt: new Date() } },
-    select: { userId: true },
+    select: { userId: true, user: { select: { provider: true, subject: true } } },
   });
-  if (!session) {
+  if (!session || !canAccessPreview(session.user.provider, session.user.subject)) {
     res.status(401).json({ error: "Sign in to continue." });
     return;
   }
@@ -131,6 +137,7 @@ auth.get("/:provider/callback", async (req, res) => {
   if (!code || typeof code !== "string") return res.redirect(failure);
   try {
     const { subject, name } = await identity(provider, code, verifier);
+    if (!canAccessPreview(provider, subject)) return res.redirect(failure);
     const token = random();
     const previous = cookies(req)[sessionKey];
     await db.$transaction(async tx => {

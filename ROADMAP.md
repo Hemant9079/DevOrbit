@@ -22,6 +22,7 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 - [ ] Review temporary dependency overrides when upgrading Prisma.
 - [x] Define the AWS staging stack, opt-in DNS record and HTTPS proxy with isolated CI coverage.
 - [x] Add offline target validation, optional read-only AWS checks and a reviewed AMI parameter.
+- [x] Estimate monthly Mumbai staging costs and document deployment, approval and rollback steps in [the staging plan](ops/aws/COSTS.md).
 - [ ] Verify the intended AWS account, network, domain, costs and image before requesting host approval.
 - [ ] Approve and provision the AWS host, publish the owned staging domain, verify public TLS and configure staging-only credentials.
 - [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.

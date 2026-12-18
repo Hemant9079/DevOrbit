@@ -4,6 +4,8 @@ DevOrbit brings planning, source review, documentation, delivery, infrastructure
 
 ## Docker staging
 
+See the [Mumbai staging cost estimate and deployment plan](ops/aws/COSTS.md) for pricing assumptions, operating schedules and approval steps.
+
 Before requesting a live deployment, follow the [first deployment preflight](ops/aws/README.md#first-deployment-preflight). Input validation runs offline by default. AWS reads require an explicit --live flag and a local session.
 
 For a restricted EC2 host with optional Route 53 publication and Caddy HTTPS, follow the [AWS staging runbook](ops/aws/README.md). Cloud changes require separate approval. CI uses a local certificate authority and a reserved test hostname.

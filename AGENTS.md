@@ -28,6 +28,8 @@ Keep /telemetry off the web proxy. Use separate ingestion credentials for logs a
 
 ## Infrastructure
 
+Keep ops/aws/COSTS.md aligned with the staging template. Recheck regional rates and retained resource charges when sizing or networking changes. Obtain owner approval before creating any paid resources.
+
 Use synthetic inputs for ops/aws/preflight.test.mjs. Keep preflight offline by default and restrict --live to operator-initiated reads. Keep the reviewed Ubuntu image ID fixed during DNS changes.
 
 Keep AWS staging changes in ops/aws. Require explicit approval for stack changes, DNS publication and deployment. Keep DNS off by default, HTTPS limited to the approved reviewer IP and application ports private. Test TLS with the local issuer and reserved test hostname only. Never give PR workflows AWS credentials.

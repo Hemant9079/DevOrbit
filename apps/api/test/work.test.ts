@@ -8,6 +8,16 @@ import { writeFile, unlink, mkdtemp, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+// The inventory module also imports the shared Prisma client. Bind it before any application import.
+const testUrl = process.env.TEST_DATABASE_URL;
+assert.ok(testUrl, "Set TEST_DATABASE_URL to a separate database ending in _test");
+const testDatabase = decodeURIComponent(new URL(testUrl).pathname.slice(1));
+const developmentUrl = process.env.DATABASE_URL;
+assert.ok(testDatabase.endsWith("_test") &&
+  (!developmentUrl || testDatabase !== decodeURIComponent(new URL(developmentUrl).pathname.slice(1))),
+  "Use a distinct test database name ending in _test");
+process.env.DATABASE_URL = testUrl;
+
 test("read-only inventory filters, schema validation and redaction", async () => {
   const { inventory } = await import("../src/infrastructure");
   const project = randomUUID();
@@ -39,10 +49,6 @@ test("read-only inventory filters, schema validation and redaction", async () =>
 });
 
 test("workspace, source, documents and delivery lifecycle against migrated PostgreSQL", async t => {
-  const url = process.env.TEST_DATABASE_URL;
-  assert.ok(url && new URL(url).pathname.endsWith("_test") && url !== process.env.DATABASE_URL,
-    "Set TEST_DATABASE_URL to a separate database ending in _test");
-  process.env.DATABASE_URL = url;
   const site = "http://127.0.0.1:3000";
   process.env.APP_ORIGIN = site;
   for (const key of ["GITHUB", "GOOGLE"]) {
@@ -51,6 +57,8 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   }
   const { app } = await import("../src/app");
   const { db } = await import("../src/db");
+  const [connected] = await db.$queryRaw<{ name: string }[]>`SELECT current_database() AS name`;
+  assert.equal(connected.name, testDatabase, "Refusing to write outside the dedicated test database");
   const name = randomUUID();
   const githubId = randomInt(1, 1000000000);
   const userIds: string[] = [];

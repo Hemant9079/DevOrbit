@@ -1,6 +1,6 @@
 # DevOrbit
 
-A local developer workspace for planning, source review, project knowledge and delivery. Phase 5 adds Jenkins workers, CI runs, staged releases, rollback and encrypted variables. Keep both servers on loopback during local development.
+DevOrbit brings planning, source review, documentation, delivery, infrastructure inventory, monitoring and optional troubleshooting into one workspace. The eight phases are integrated on `main`. Keep both servers on loopback during local development. See the [production readiness checklist](ROADMAP.md#production-readiness) before deploying.
 
 ## Local development
 
@@ -170,7 +170,9 @@ DevOrbit does not persist prompts or suggestions unless a person explicitly save
 
 ## Checks and builds
 
-Tests simulate both external providers, then use real HTTP requests and the isolated PostgreSQL test database. For live verification, sign in with each configured provider, check the account in Settings, switch workspaces, sign out and confirm protected data is inaccessible.
+The integration suite sets the test connection before loading Prisma and checks the connected database name before writing. Use a distinct database name ending in `_test`. A clean verification environment needs only TEST_DATABASE_URL after installing packages and generating Prisma Client. Run `npm run db:test -w apps/api` to apply the test migrations first.
+
+Tests use local HTTP requests, PostgreSQL and simulated provider responses. For live verification, sign in with each configured provider, check the account in Settings, switch workspaces, sign out and confirm protected data is inaccessible.
 
 ```sh
 npm run lint

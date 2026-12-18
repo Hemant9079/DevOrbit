@@ -42,4 +42,6 @@ Use the migrations under apps/api/prisma. Keep the web and API servers bound to 
 
 Keep repository access read-only. Restrict installation discovery and private linking to the configured workspace owner. Never expose GitHub App keys or installation tokens. Preserve project deletion restrictions for linked repositories and files. Keep template copies independent, reset copied checklists and enforce entry version checks.
 
+Set the test database connection before importing any module that loads Prisma. Verify the connected database name before writing fixtures. The integration suite must work with TEST_DATABASE_URL alone.
+
 Run npm run lint, npm run typecheck and npm test from the root. Run the Next.js build separately from type generation. Add relevant tests for each change. Check affected routes and interactions locally, including both themes and narrow screens for UI changes. Keep README.md, AGENTS.md and ROADMAP.md aligned with actual behavior. Report unresolved checks and architectural decisions.

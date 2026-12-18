@@ -17,5 +17,8 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 - [x] Bind Prisma to the dedicated test database before importing application modules and verify the connection before test writes.
 - [x] Patch the Prisma configuration dependencies with scoped overrides and verify the production dependency audit.
 - [x] Add a GitHub Actions workflow for clean builds and isolated PostgreSQL tests on pull requests and pushes to main.
-- [ ] Confirm the first hosted workflow run and review the temporary overrides when upgrading Prisma.
+- [x] Confirm the first hosted workflow run on PR #1.
+- [x] Containerize the web and API, isolate PostgreSQL, gate startup on migrations and add Compose staging checks.
+- [ ] Review temporary dependency overrides when upgrading Prisma.
+- [ ] Provision a restricted staging host, configure HTTPS and provision staging-only credentials.
 - [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.

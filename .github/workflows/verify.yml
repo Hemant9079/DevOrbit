@@ -40,6 +40,8 @@ jobs:
       - run: docker compose up --build --detach --wait --wait-timeout 180
       - run: node ops/staging/smoke.mjs
       - run: bash ops/aws/smoke.sh
+      - if: failure()
+        run: docker compose logs --tail 30 proxy
       - if: always()
         run: docker compose down --volumes
 

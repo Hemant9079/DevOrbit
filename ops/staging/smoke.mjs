@@ -6,9 +6,12 @@ const services = JSON.parse(compose("config", "--format", "json")).services;
 for (const service of ["db", "api", "migrate"]) {
   assert.equal(services[service].ports?.length ?? 0, 0, service);
 }
-const [port] = services.web.ports;
-assert.equal(services.web.ports.length, 1);
-assert.equal(port.host_ip, "127.0.0.1");
+const ports = services.web.ports;
+const isolatedProxy = services.proxy?.network_mode === "service:web" &&
+  services.db.environment.POSTGRES_DB === "devorbit_test";
+assert.deepEqual(ports.map(p => p.target).sort((a,b) => a-b), isolatedProxy ? [80, 443, 3000] : [3000]);
+for (const binding of ports) assert.equal(binding.host_ip, "127.0.0.1");
+const port = ports.find(p => p.target === 3000);
 const origin = "http://127.0.0.1:" + port.published;
 for (const service of ["api", "web"]) {
   assert.notEqual(compose("exec", "-T", service, "id", "-u"), "0");

@@ -13,7 +13,7 @@ done
 test -s "$tmp/ca.pem"
 request() {
   curl --silent --show-error --noproxy '*' --max-time 10 --cacert "$tmp/ca.pem" \
-    --resolve "$host:80:127.0.0.1" --resolve "$host:443:127.0.0.1" "$@"
+    --connect-to "$host:80:127.0.0.1:18080" --connect-to "$host:443:127.0.0.1:18443" "$@"
 }
 origin="https://$host"
 redirect=$(request -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host/api/health")

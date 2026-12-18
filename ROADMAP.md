@@ -15,6 +15,7 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 
 - [x] Consolidate the eight phase branches on `main` and verify installation from the lockfile.
 - [x] Bind Prisma to the dedicated test database before importing application modules and verify the connection before test writes.
-- [ ] Review the Prisma dependency chain flagged by `npm audit --omit=dev` (`deepmerge-ts` and `effect`). Validate any major upgrade against migrations, generated clients and the integration suite.
-- [ ] Automate clean builds and isolated PostgreSQL tests on pull requests.
+- [x] Patch the Prisma configuration dependencies with scoped overrides and verify the production dependency audit.
+- [x] Add a GitHub Actions workflow for clean builds and isolated PostgreSQL tests on pull requests and pushes to main.
+- [ ] Confirm the first hosted workflow run and review the temporary overrides when upgrading Prisma.
 - [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.

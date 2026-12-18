@@ -4,6 +4,8 @@ Use one dedicated Linux host for the [Compose stack](../staging/README.md). Clou
 
 ## Before any change
 
+AWS deployment is deferred under the free-only policy. Use the [local deployment plan](COSTS.md#free-deployment-plan). The following cloud instructions are reference material only.
+
 Obtain explicit owner approval for the AWS account, region, cost, network, reviewer IP, domain, deployment revision and change set. Use a dedicated staging account and role with temporary credentials. Budget for t3.large, 40 GiB gp3, public IPv4, Route 53, snapshots and transfer. Use Mumbai (ap-south-1) as a starting point for India-based users, subject to residency requirements. No region is hardcoded in the stack.
 
 Use an existing public subnet with an internet gateway route and DNS resolution. Confirm outbound package, SSM and ACME connectivity. Supply the matching VPC and subnet IDs, a single trusted public IPv4 without /32, and the ID and name of an authoritative public Route 53 zone. Check that staging.<zone> is unused, including AAAA and CNAME records. Check CAA permits Let's Encrypt. Never use a production hostname. The example below uses reserved placeholders.

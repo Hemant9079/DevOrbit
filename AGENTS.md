@@ -18,6 +18,10 @@ These instructions apply throughout this repository.
 - Show real API results or honest empty, loading, failed and planned states. Label any samples explicitly. Never fabricate metrics, integration status or working controls.
 - Keep page definitions in apps/web/src/lib/navigation.ts. When replacing a placeholder with its own route, exclude it from the dynamic page's static parameters.
 
+## Optional AI assistance
+
+Keep assistance disabled until an administrator binds a project and configures the provider. Only owners and editors may preview and send. Require a new single-use preview and explicit consent for each provider call. Build a minimal allowlisted payload on the server and verify the source again at send time. Never accept client prompts or send credentials, environment values, raw provider output, workspace identifiers, source files or repository URLs. Keep suggestions as untrusted plain text. Require human review before saving any draft and never give the model execution tools. Use simulated responses in automated tests and never send real project data during verification.
+
 ## Monitoring
 
 Keep /telemetry off the web proxy. Use separate ingestion credentials for logs and Nagios, scoped to an administrator-configured project. Never store raw HTTP response bodies, Nagios plugin output or sensitive log fields. Keep the probe URL server-side and disable redirects. Preserve the seven-day window, incident-specific acknowledgements, workspace isolation and read-only viewer access. Use synthetic events and loopback health endpoints for verification.

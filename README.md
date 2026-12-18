@@ -145,6 +145,29 @@ Install [report.mjs](ops/nagios/report.mjs) on a trusted Node.js 22.14+ host. Gi
 
 HTTP checks become stale after three minutes and Nagios reports after fifteen. Silence does not clear an existing alert. The API excludes logs and last reports older than seven days and prunes them at startup and hourly. Active incidents retain their opening and acknowledgement timestamps while reports continue. Deleting a project removes its monitoring data. Run one API scheduler per monitored project. Storage and polling are PostgreSQL-backed with no external queue.
 
+## Optional AI assistance
+
+Assistance is off by default. After deciding which project may share data, configure these values in the API environment and restart Express. No web credentials or database migration are needed.
+
+| Variable | Purpose |
+| --- | --- |
+| AI_PROJECT_ID | Approved project UUID from the authenticated projects API |
+| OPENAI_MODEL | A text model available to your account that supports the [Responses API](https://developers.openai.com/api/docs/quickstart) |
+| OPENAI_API_KEY | Dedicated server-side API key from your secret manager |
+
+Leave any value blank to disable the integration. Apply provider spending limits and appropriate authorization for the project before enabling. This version supports one project per API process.
+
+1. As an owner or editor, select **Troubleshoot** on an open alert, a non-redacted warning or error log, or a failed pipeline, deployment or rollback.
+2. Choose **Preview evidence**. Express reads that record locally. Check the exact JSON, recipient and model. Cancel if any text is private or unsuitable. Log pattern matching may miss secrets.
+3. Check the consent box and choose **Send to OpenAI**. This sends the displayed JSON with fixed troubleshooting instructions. Closing the dialog after sending cannot recall the request. Every retry needs a new preview and consent.
+4. Verify the plain-text advice. Discard it or choose **Draft task**, edit the title and description, approve workspace sharing and select **Create task**. Nothing runs automatically. This creates an ordinary project task with its normal retention and permissions.
+
+Alert previews contain source, service description, status and detail. Log previews contain severity and the selected redacted message. Run previews contain operation, target, failure state, build assignment and duration. Build logs, code, credentials, environment variables and repository metadata are excluded. Run metadata alone may be insufficient to identify the cause.
+
+POST /assistance/{projectId}/preview takes kind (alert, log or run) and record id. POST /assistance/{projectId}/diagnose also requires the preview receipt and consent set to true. Use the normal workspace and origin headers. Express verifies membership, role, project, record and incident before sharing. Single-use receipt hashes expire after five minutes. Restarting the API invalidates them. Each API process limits requests to five per user per minute. Multi-instance hosting needs shared receipt and rate-limit storage.
+
+DevOrbit does not persist prompts or suggestions unless a person explicitly saves a task. Provider calls use `store: false` and no tools. Provider-side retention rules and API charges can still apply. Review [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) before enabling. Verification uses synthetic records and a mocked provider.
+
 ## Checks and builds
 
 Tests simulate both external providers, then use real HTTP requests and the isolated PostgreSQL test database. For live verification, sign in with each configured provider, check the account in Settings, switch workspaces, sign out and confirm protected data is inaccessible.

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { CircleCheck, CircleDashed, CircleX, RefreshCw, RotateCcw, Trash2, Workflow } from "lucide-react";
 import { type Project, request } from "@/lib/work";
 import { useAccount } from "./account";
+import { Troubleshoot } from "./troubleshoot";
 import { ProjectPicker, message } from "./project-picker";
 import { Button } from "./ui/button";
 
@@ -200,6 +201,7 @@ function ProjectDelivery({ id, page }: { id: string; page: Page }) {
             </details>
           </div>
           {writable && <div className="flex flex-wrap gap-2">
+            {row.state === "FAILED" && <Troubleshoot project={id} kind="run" id={row.id}/>}
             {row.state === "REVIEW" && owner && <Button disabled={busy} onClick={() => decide(row, "approve")}>Approve</Button>}
             {["REVIEW", "QUEUED"].includes(row.state) && (owner || user.id === row.requester) &&
               <Button disabled={busy} variant="outline" onClick={() => decide(row, "cancel")}>Cancel</Button>}

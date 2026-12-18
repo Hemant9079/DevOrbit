@@ -81,10 +81,22 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   assert.ok(address && typeof address !== "string");
   const origin = "http://127.0.0.1:" + address.port;
   const http = globalThis.fetch;
+  const outbound: { input: string; store: boolean; model: string }[] = [];
+  let providerFails = false;
   let challenge = "";
   const sample = { id: 99, full_name: "fixture/public", private: false };
   const restricted = { id: 100, full_name: "fixture/private", private: true };
   t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
+    if (url === "https://api.openai.com/v1/responses") {
+      const payload = JSON.parse(String(options.body));
+      assert.equal(options.redirect, "error");
+      assert.equal(new Headers(options.headers).get("Authorization"), "Bearer " + process.env.OPENAI_API_KEY);
+      assert.deepEqual(Object.keys(payload).sort(), ["input", "instructions", "max_output_tokens", "model", "store"]);
+      outbound.push(payload);
+      if (providerFails) return new Response("private provider diagnostic", { status: 429 });
+      return Response.json({ status: "completed", output: [{ type: "message",
+        content: [{ type: "output_text", text: "Check available disk space." }] }] });
+    }
     const { pathname, searchParams } = new URL(url);
     if (pathname === "/fixture-health") {
       assert.equal(options.redirect, "manual");
@@ -246,6 +258,37 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   const incident = (await request(monitor)).checks.find((row: { source: string }) => row.source === "Nagios");
   const ack = monitor + "/alerts/" + incident.id + "/acknowledge";
   const version = { openedAt: incident.openedAt };
+  const ai = "/assistance/" + p.id;
+  const preview = ai + "/preview";
+  const diagnose = ai + "/diagnose";
+  const alertSource = { kind: "alert", id: incident.id };
+  const share = (receipt: string) => ({ ...alertSource, receipt, consent: true });
+  process.env.AI_PROJECT_ID = member.workspace;
+  process.env.OPENAI_API_KEY = randomUUID();
+  process.env.OPENAI_MODEL = "fixture-model";
+  await request(preview, "POST", 503, alertSource);
+  process.env.AI_PROJECT_ID = p.id;
+  assert.equal((await http(origin + preview, { method: "POST", headers: { Origin: site } })).status, 401);
+  await request(preview, "POST", 400, { ...alertSource, prompt: "extra" });
+  const blockedLog = (await request(monitor + "?service=api&level=ERROR")).logs[0];
+  await request(preview, "POST", 409, { kind: "log", id: blockedLog.id });
+  const draft = await request(preview, "POST", 200, alertSource);
+  assert.deepEqual(JSON.parse(draft.input), { source: "Nagios", service: "disk", status: "CRITICAL", detail: "Service state 2" });
+  assert.equal(JSON.stringify(draft).includes(process.env.OPENAI_API_KEY), false);
+  await request(diagnose, "POST", 400, { ...alertSource, receipt: draft.receipt });
+  await request(diagnose, "POST", 400, { ...share(draft.receipt), consent: false });
+  await request(diagnose, "POST", 400, { ...share(draft.receipt), input: "override" });
+  await request(diagnose, "POST", 409, share(randomUUID()));
+  assert.equal(outbound.length, 0);
+  const tasksBefore = await request("/tasks");
+  const answer = await request(diagnose, "POST", 200, share(draft.receipt));
+  assert.equal(answer.suggestion, "Check available disk space.");
+  assert.deepEqual(await request("/tasks"), tasksBefore);
+  assert.equal(outbound[0].input, draft.input);
+  assert.equal(outbound[0].store, false);
+  assert.equal(outbound[0].model, "fixture-model");
+  await request(diagnose, "POST", 409, share(draft.receipt));
+  const stale = await request(preview, "POST", 200, alertSource);
   await request(ack, "POST", 204, version);
   await report(2);
   await request(ack, "POST", 409, version);
@@ -253,6 +296,19 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   const check = () => db.monitorCheck.findUniqueOrThrow({ where: { id: incident.id } });
   assert.equal((await check()).openedAt, null);
   await report(1);
+  await request(diagnose, "POST", 409, share(stale.receipt));
+  assert.equal(outbound.length, 1);
+  providerFails = true;
+  const retry = await request(preview, "POST", 200, alertSource);
+  const failedAdvice = await request(diagnose, "POST", 502, share(retry.receipt));
+  assert.ok(!JSON.stringify(failedAdvice).includes("private provider diagnostic"));
+  await request(diagnose, "POST", 409, share(retry.receipt));
+  providerFails = false;
+  const ownerPreview = await request(preview, "POST", 200, alertSource);
+  assert.equal(await send("logs", logKey, [{ ...event, level: "WARN", message: "Queue delayed" }]), 204);
+  const warning = (await request(monitor + "?level=WARN&service=api")).logs[0];
+  const logPreview = await request(preview, "POST", 200, { kind: "log", id: warning.id });
+  assert.deepEqual(JSON.parse(logPreview.input), { level: "WARN", message: "Queue delayed" });
   assert.equal((await check()).acknowledgedAt, null);
   await request(ack, "POST", 409, version);
   const newVersion = { openedAt: (await check()).openedAt };
@@ -322,6 +378,10 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(runs + "/" + failed.id, "POST", 204, { decision: "abandon" });
   assert.equal((await worker(build, { ...finish, id: failed.id })).status, 409);
   await request(runs, "POST", 409, { ...deploy, sourceId: failed.id });
+  const runPreview = await request(preview, "POST", 200, { kind: "run", id: failed.id });
+  assert.deepEqual(Object.keys(JSON.parse(runPreview.input)).sort(),
+    ["durationSeconds", "jenkinsBuildAssigned", "operation", "status", "target"]);
+  await request(preview, "POST", 404, { kind: "run", id: first.id });
   assert.equal((await request(repoPath + "/branches"))[0].name, "main");
   assert.equal((await request(repoPath + "/commits?branch=feature%2Fa"))[0].title, "Test");
   assert.equal((await request("/repositories/" + privateRepo.id + "/pulls"))[0].state, "merged");
@@ -347,6 +407,7 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(delivery, "GET", 404);
   await request(infra + "ansible", "GET", 404);
   await request(monitor, "GET", 404);
+  await request(preview, "POST", 404, alertSource);
   await request(ack, "POST", 409, newVersion);
   await request(runs, "POST", 404, ci);
   assert.equal((await request("/entries")).length, 0);
@@ -370,6 +431,8 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(infra + "ansible", "POST", 403);
   await request(monitor);
   await request(ack, "POST", 403, newVersion);
+  await request(preview, "POST", 403, alertSource);
+  await request(diagnose, "POST", 403, share(ownerPreview.receipt));
   await request(runs, "POST", 403, ci);
   await request(entry, "DELETE", 403, { version: 2 });
   await request(repoPath, "DELETE", 403);
@@ -382,6 +445,9 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   cookie = member.cookie;
   await request(path, "PATCH", 200, { status: "IN_PROGRESS" });
   await request(ack, "POST", 204, newVersion);
+  await request(diagnose, "POST", 409, share(ownerPreview.receipt));
+  const editorPreview = await request(preview, "POST", 200, alertSource);
+  assert.equal(outbound.length, 2);
   await request(delivery + "/variables", "PUT", 403, secret);
   const review = await request(runs, "POST", 201, { ...deploy, target: "production" });
   await request(runs + "/" + review.id, "POST", 403, { decision: "approve" });
@@ -395,6 +461,8 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(delivery, "GET", 403);
   await request(infra + "ansible", "GET", 403);
   await request(monitor, "GET", 403);
+  await request(diagnose, "POST", 403, share(editorPreview.receipt));
+  assert.equal(outbound.length, 2);
   await request(projectPath, "GET", 403);
   await request("/auth/logout", "POST", 204);
   await request("/auth/session", "GET", 401);

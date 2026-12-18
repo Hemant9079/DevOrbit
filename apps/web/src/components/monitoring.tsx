@@ -7,6 +7,7 @@ import { useAccount } from "./account";
 import { message, ProjectPicker } from "./project-picker";
 import { Button } from "./ui/button";
 import { useRead } from "./use-read";
+import { Troubleshoot } from "./troubleshoot";
 
 type Reading = {
   id: string; service: string; source: string; status: string; detail: string;
@@ -81,6 +82,7 @@ function ProjectMonitor({ project }: { project: string }) {
             <p className="wrap-anywhere">{row.service} · <span className={tone(row.status)}>{row.status}</span></p>
             <p className="mt-1 text-xs text-muted-foreground">Opened {time(row.openedAt!)}{row.stale && " · Stale report"}</p>
           </div>
+          {active.role !== "VIEWER" && <Troubleshoot project={project} kind="alert" id={row.id}/>}
           {row.acknowledgedAt ? <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <Check size={14}/>Acknowledged {time(row.acknowledgedAt)}</span> :
             active.role !== "VIEWER" && <Button variant="outline" disabled={!!pending}
@@ -113,7 +115,11 @@ function ProjectMonitor({ project }: { project: string }) {
           <time className="text-muted-foreground" dateTime={row.receivedAt}>{time(row.receivedAt)}</time>
           <code className={tone(row.level)}>{row.level}</code>
           <span className="wrap-anywhere">{row.service}</span>
-          <code className="wrap-anywhere whitespace-pre-wrap">{row.message}</code>
+          <div className="flex min-w-0 flex-wrap items-start gap-2">
+            <code className="min-w-0 flex-auto wrap-anywhere whitespace-pre-wrap">{row.message}</code>
+            {active.role !== "VIEWER" && ["WARN", "ERROR"].includes(row.level) && row.message !== "[redacted]" &&
+              <Troubleshoot project={project} kind="log" id={row.id}/>}
+          </div>
         </article>)}
         {(data.more || page > 1) && <div className="flex items-center justify-between p-3">
           <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>

@@ -1,6 +1,6 @@
 # DevOrbit roadmap
 
-Phases 1 through 5 are implemented locally. Phase 6 includes read-only inventory. Phase 7 includes local monitoring and ingestion.
+Phases 1 through 5 are implemented locally. Phase 6 includes read-only inventory. Phase 7 includes local monitoring and ingestion. Phase 8 includes opt-in troubleshooting.
 
 1. **Foundation** — npm workspaces, responsive shell, route placeholders, themes, API health and local checks.
 2. **Projects and tasks** — PostgreSQL, Prisma migrations, project and task CRUD, status filtering, dashboard progress, validation and integration tests. Keep development local until access controls exist.
@@ -9,4 +9,4 @@ Phases 1 through 5 are implemented locally. Phase 6 includes read-only inventory
 5. **Delivery** — commit-based CI, Jenkins pull workers, encrypted environment variables, deployment history, owner approval and rollback. A live Jenkins installation needs trusted site-specific handlers. Multiple worker bindings, automatic push triggers, live updates and log streaming remain future work.
 6. **Infrastructure** — read-only project inventory for Docker containers and images, AWS EC2 instances, Terraform resource addresses and Ansible playbook filenames. AWS deployment and infrastructure changes remain pending and require explicit approval.
 7. **Observability** — project logs with sensitive-message redaction, seven-day retention, scheduled HTTP checks, Nagios Core reports and in-app alerts with acknowledgement and recovery. Live provider setup, notification channels and multiple health targets remain future work.
-8. **Optional assistance** — contextual troubleshooting with opt-in data sharing and human review.
+8. **Optional assistance** — per-request previews and explicit consent for selected alerts, logs and failed runs. Advice can be discarded or reviewed and edited into a task. Live OpenAI use requires project binding, a model and a server-side key.

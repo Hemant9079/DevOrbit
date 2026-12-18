@@ -4,6 +4,8 @@ DevOrbit brings planning, source review, documentation, delivery, infrastructure
 
 ## Docker staging
 
+For a restricted EC2 host with optional Route 53 publication and Caddy HTTPS, follow the [AWS staging runbook](ops/aws/README.md). Cloud changes require separate approval. CI uses a local certificate authority and a reserved test hostname.
+
 Use the [staging runbook](ops/staging/README.md) for an isolated PostgreSQL 18 database, Prisma migrations, Express and standalone Next.js. Only the web server is published at http://127.0.0.1:3300. GitHub Actions builds and smoke-tests this stack with disposable credentials on pull requests to main and pushes to main.
 
 ## Local development

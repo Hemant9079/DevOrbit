@@ -1,0 +1,5 @@
+# CI only. Replace the issuer so tests never request a public certificate.
+services:
+  proxy:
+    volumes:
+      - ./ops/aws/test-issuer:/etc/caddy/issuer:ro

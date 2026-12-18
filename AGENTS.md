@@ -28,6 +28,8 @@ Keep /telemetry off the web proxy. Use separate ingestion credentials for logs a
 
 ## Infrastructure
 
+Keep AWS staging changes in ops/aws. Require explicit approval for stack changes, DNS publication and deployment. Keep DNS off by default, HTTPS limited to the approved reviewer IP and application ports private. Test TLS with the local issuer and reserved test hostname only. Never give PR workflows AWS credentials.
+
 Keep inventory read-only. Require verified workspace membership and an explicit server-side project binding before provider access. Accept no executable, path, region or arbitrary command from the browser. Restrict Docker and EC2 reads by project label or tag. Keep raw state, provider diagnostics, variable values and playbook contents out of API responses. Use fixtures for tests. Require explicit approval before any future infrastructure mutation.
 
 ## Delivery

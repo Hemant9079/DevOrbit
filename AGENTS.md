@@ -36,6 +36,8 @@ Keep worker routes off the Next.js proxy. Use independent machine credentials fo
 
 ## Verification
 
+Keep the Docker build context allowlisted. Never bake environment files or credentials into images. Publish only the loopback web port. Keep the database administrator secret out of application services. Verify changes with an isolated Compose project, a fresh database ending in _test and node ops/staging/smoke.mjs. Never delete persistent staging volumes during verification.
+
 Treat Express as the authorization boundary. Scope every project and task query by a verified membership. Keep provider credentials server-side and never persist OAuth access tokens or raw session cookies. Do not auto-link provider identities. Exercise cross-workspace access, revocation and viewer restrictions in integration tests.
 
 Use the migrations under apps/api/prisma. Keep the web and API servers bound to loopback until access controls exist. Run integration tests only with a dedicated TEST_DATABASE_URL ending in _test. Never reset a developer database for testing. Preserve the restriction against deleting projects with tasks.

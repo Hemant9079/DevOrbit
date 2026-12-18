@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!apps/api/package.json
+!apps/api/tsconfig.json
+!apps/api/src/**
+!apps/api/prisma/schema.prisma
+!apps/api/prisma/migrations/**
+!apps/web/package.json
+!apps/web/next.config.ts
+!apps/web/tsconfig.json
+!apps/web/postcss.config.mjs
+!apps/web/src/**
+!ops/staging/start.sh
+**/.env*
+**/*.pem
+**/*.key

@@ -1,0 +1,81 @@
+name: devorbit-staging
+
+x-backend: &backend
+  build:
+    context: .
+    target: api
+  secrets: [db_password]
+  networks: [database]
+  environment:
+    POSTGRES_DB: ${STAGING_DB:-devorbit_staging}
+
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 20
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: ${STAGING_DB:-devorbit_staging}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+    secrets: [db_password, db_admin]
+    networks: [database]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./ops/staging/init.sh:/docker-entrypoint-initdb.d/10-devorbit.sh:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d $$POSTGRES_DB"]
+
+  migrate:
+    <<: *backend
+    command: ["node", "../../node_modules/prisma/build/index.js", "migrate", "deploy"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    networks: [frontend, database]
+    env_file:
+      - path: ${STAGING_API_FILE:-./ops/staging/.env.api}
+        required: false
+    environment:
+      POSTGRES_DB: ${STAGING_DB:-devorbit_staging}
+      API_BIND_HOST: 0.0.0.0
+      PORT: "4000"
+      APP_ORIGIN: ${STAGING_ORIGIN:-http://127.0.0.1:3300}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1))"]
+
+  web:
+    build:
+      context: .
+      target: web
+    networks: [frontend]
+    ports:
+      - "127.0.0.1:${STAGING_PORT:-3300}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1))"]
+
+networks:
+  frontend:
+  database:
+    internal: true
+volumes:
+  pgdata:
+secrets:
+  db_password:
+    file: ${STAGING_PASSWORD_FILE:-./ops/staging/.env.secrets/password}
+  db_admin:
+    file: ${STAGING_ADMIN_FILE:-./ops/staging/.env.secrets/admin}

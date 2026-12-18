@@ -2,6 +2,10 @@
 
 DevOrbit brings planning, source review, documentation, delivery, infrastructure inventory, monitoring and optional troubleshooting into one workspace. The eight phases are integrated on `main`. Keep both servers on loopback during local development. See the [production readiness checklist](ROADMAP.md#production-readiness) before deploying.
 
+## Docker staging
+
+Use the [staging runbook](ops/staging/README.md) for an isolated PostgreSQL 18 database, Prisma migrations, Express and standalone Next.js. Only the web server is published at http://127.0.0.1:3300. GitHub Actions builds and smoke-tests this stack with disposable credentials on pull requests to main and pushes to main.
+
 ## Local development
 
 Use Node.js 22.14 or later on a supported LTS release, npm 10 or later and PostgreSQL (tested on 18). Create two empty databases owned by a dedicated non-superuser. Copy apps/api/.env.example to apps/api/.env and replace both URLs with your connection strings. The separate test database name must end in _test. URL-encode any special characters in credentials. From the repository root run

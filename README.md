@@ -121,6 +121,30 @@ Use a trusted PATH, protected directories and least-privilege read access. Keep 
 
 Open Infrastructure, choose the project and select a source. Refresh makes a new request. GET /api/infrastructure/{projectId}/{docker|aws|terraform|ansible} checks membership before reading. Provider calls time out after seven seconds with a 1 MiB output limit per command. Inventory is read on demand and is not stored. No infrastructure changes or AWS deployments are available in this increment.
 
+## Monitoring setup
+
+Open Monitoring and select a project. The page shows the latest check results, open alerts and logs in pages of 50. Refresh for new reports. Viewers can read. Owners and editors can acknowledge the current incident. Acknowledgement leaves the issue open until recovery. A severity change starts a fresh incident. Error logs alone do not trigger alerts. Alerts stay inside DevOrbit.
+
+Configure one project per API instance using MONITOR_PROJECT_ID in apps/api/.env. Each source is optional. Restart the API after configuration.
+
+- Set MONITOR_HEALTH_URL to a trusted HTTPS endpoint or an HTTP loopback URL such as http://127.0.0.1:4000/health. Exclude credentials, query strings and fragments. The Express listener sends a GET on startup and every minute after completion with a five-second timeout and no redirects. A 2xx response is healthy. Only status and elapsed time are recorded.
+- Set MONITOR_LOG_TOKEN and MONITOR_NAGIOS_TOKEN to separate 32-byte random values in lowercase hexadecimal. Generate each independently using the command in Worker setup. Keep them outside source control. Send each token in an Authorization bearer header to the corresponding Express endpoint using a trusted HTTPS gateway or loopback. Limit request rates at the gateway. Browser origins and session cookies do not authorize ingestion.
+- POST /telemetry/logs accepts JSON arrays of 1–50 entries up to 32 KiB per request. Each entry has exactly service, level and message. Use DEBUG, INFO, WARN or ERROR. Send only sanitized text up to 1,000 characters per message. The API replaces messages matching common credential, URL, email and long-token patterns with [redacted] before storage. Pattern matching can miss secrets and hide harmless text. Remove sensitive data at the source.
+
+Example log payload using sample data
+
+```json
+[{"service":"example-api","level":"INFO","message":"Request completed"}]
+```
+
+### Nagios Core
+
+POST /telemetry/nagios takes a host, service and integer state from 0 through 3 for OK, WARNING, CRITICAL and UNKNOWN respectively. Only send trusted, non-sensitive identifiers. The combined host and service including the separator must fit 80 characters. Do not send plugin output.
+
+Install [report.mjs](ops/nagios/report.mjs) on a trusted Node.js 22.14+ host. Give the reporting account read access to a protected JSON file outside the repository with fields `origin` (Express origin without trailing slash) and `token` (MONITOR_NAGIOS_TOKEN). Use a fixed command such as `node /opt/devorbit/report.mjs /etc/devorbit/nagios.json` in a dedicated service reporting hook. Supply NAGIOS_HOSTNAME, NAGIOS_SERVICEDESC and NAGIOS_SERVICESTATEID via the environment. Never interpolate names into shell commands. Restrict forwarding to the bound project's services. See [Nagios macros](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/macros.html) and [performance data processing](https://assets.nagios.com/downloads/nagioscore/docs/nagioscore/4/en/perfdata.html). Send regular results, including recovery. A change-only hook leaves steady services stale.
+
+HTTP checks become stale after three minutes and Nagios reports after fifteen. Silence does not clear an existing alert. The API excludes logs and last reports older than seven days and prunes them at startup and hourly. Active incidents retain their opening and acknowledgement timestamps while reports continue. Deleting a project removes its monitoring data. Run one API scheduler per monitored project. Storage and polling are PostgreSQL-backed with no external queue.
+
 ## Checks and builds
 
 Tests simulate both external providers, then use real HTTP requests and the isolated PostgreSQL test database. For live verification, sign in with each configured provider, check the account in Settings, switch workspaces, sign out and confirm protected data is inaccessible.

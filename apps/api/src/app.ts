@@ -3,6 +3,7 @@ import { work, handleError } from "./work";
 import { auth, protectWrites } from "./oauth";
 import { team } from "./team";
 import { worker } from "./delivery";
+import { telemetry } from "./monitoring";
 
 export const app = express();
 app.disable("x-powered-by");
@@ -15,6 +16,7 @@ app.use((_req, res, next) => {
 });
 // Machine endpoint only. Never accepts browser sessions or proxied web traffic.
 app.use("/worker", express.json({ limit: "2kb" }), worker, handleError);
+app.use("/telemetry", express.json({ limit: "32kb" }), telemetry, handleError);
 app.use(protectWrites);
 app.use("/entries", express.json({ limit: "256kb" }));
 app.use(express.json({ limit: "32kb" }));

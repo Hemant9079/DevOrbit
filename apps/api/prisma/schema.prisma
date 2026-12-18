@@ -79,9 +79,43 @@ model Project {
   repositories Repository[]
   runs DeliveryRun[]
   variables DeliveryVariable[]
+  logs MonitorLog[]
+  checks MonitorCheck[]
 
   @@unique([workspaceId, name])
   @@unique([workspaceId, id])
+}
+
+model MonitorLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  projectId   String   @db.Uuid
+  project     Project  @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  service     String   @db.VarChar(80)
+  level       String   @db.VarChar(10)
+  message     String   @db.VarChar(1000)
+  receivedAt  DateTime @default(now())
+
+  @@index([workspaceId, projectId, receivedAt])
+  @@index([receivedAt])
+}
+
+model MonitorCheck {
+  id             String    @id @default(uuid()) @db.Uuid
+  workspaceId    String    @db.Uuid
+  projectId      String    @db.Uuid
+  project        Project   @relation(fields: [workspaceId, projectId], references: [workspaceId, id], onDelete: Cascade)
+  source         String
+  service        String
+  status         String
+  detail         String
+  checkedAt      DateTime
+  openedAt       DateTime?
+  acknowledgedAt DateTime?
+  acknowledgedBy String?   @db.Uuid
+
+  @@unique([workspaceId, projectId, source, service])
+  @@index([checkedAt])
 }
 
 model Task {

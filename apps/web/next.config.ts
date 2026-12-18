@@ -4,7 +4,7 @@ const config: NextConfig = {
   devIndicators: false,
   async rewrites() {
     const origin = process.env.API_ORIGIN || "http://127.0.0.1:4000";
-    return ["health", "projects", "tasks", "auth", "workspaces", "repositories", "entries", "delivery", "infrastructure"].map(resource => ({
+    return ["health", "projects", "tasks", "auth", "workspaces", "repositories", "entries", "delivery", "infrastructure", "monitoring"].map(resource => ({
       source: `/api/${resource}/:path*`,
       destination: `${origin}/${resource}/:path*`,
     }));

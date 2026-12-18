@@ -86,6 +86,10 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   const restricted = { id: 100, full_name: "fixture/private", private: true };
   t.mock.method(globalThis, "fetch", async (url: string, options: RequestInit) => {
     const { pathname, searchParams } = new URL(url);
+    if (pathname === "/fixture-health") {
+      assert.equal(options.redirect, "manual");
+      return new Response("sensitive body", { status: 503 });
+    }
     if (pathname === "/app/installations/123/access_tokens") {
       const permissions = JSON.parse(String(options.body));
       assert.deepEqual(permissions.permissions, { contents: "read", pull_requests: "read" });
@@ -204,6 +208,58 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   const ci = { kind: "CI", sha: "a".repeat(40), repositoryId: repo.id };
   const secret = { name: "APP_KEY", target: "staging", value: randomUUID() };
   const token = () => randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "");
+  const monitor = "/monitoring/" + p.id;
+  const { sampleHealth, purgeExpired } = await import("../src/monitoring");
+  const logKey = process.env.MONITOR_LOG_TOKEN = token();
+  const nagiosKey = process.env.MONITOR_NAGIOS_TOKEN = token();
+  process.env.MONITOR_PROJECT_ID = p.id;
+  const send = async (kind: string, key: string, data: object, browser = false) => {
+    const response = await http(origin + "/telemetry/" + kind, { method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key, ...(browser ? { Origin: site } : {}) },
+      body: JSON.stringify(data) });
+    return response.status;
+  };
+  const event = { service: "api", level: "INFO", message: "Request completed" };
+  assert.equal((await http(origin + monitor)).status, 401);
+  assert.equal(await send("logs", nagiosKey, [event]), 401);
+  assert.equal(await send("logs", logKey, [event], true), 401);
+  assert.equal(await send("logs", logKey, [{ ...event, extra: "private" }]), 400);
+  assert.equal(await send("logs", logKey, [event, { ...event, level: "ERROR", message: "Authorization: Bearer private" }]), 204);
+  assert.equal((await request(monitor + "?level=ERROR")).logs[0].message, "[redacted]");
+  assert.equal((await db.monitorLog.count({ where: { projectId: p.id, message: { contains: "private" } } })), 0);
+  assert.equal(await send("logs", logKey, Array(50).fill(event)), 204);
+  assert.equal((await request(monitor + "?service=api")).more, true);
+  assert.equal((await request(monitor + "?page=2")).logs.length, 2);
+  await request(monitor + "?level=INVALID", "GET", 400);
+  process.env.MONITOR_HEALTH_URL = "http://example.invalid/blocked";
+  await sampleHealth();
+  assert.equal((await request(monitor)).checks[0].status, "UNKNOWN");
+  process.env.MONITOR_HEALTH_URL = "https://example.invalid/fixture-health";
+  await sampleHealth();
+  const health = await request(monitor);
+  assert.equal(health.checks[0].status, "CRITICAL");
+  assert.match(health.checks[0].detail, /503/);
+  assert.ok(!JSON.stringify(health).includes("sensitive body"));
+  const report = (state: number) => send("nagios", nagiosKey, { host: "web", service: "disk", state });
+  assert.equal(await report(4), 400);
+  assert.equal(await report(2), 204);
+  const incident = (await request(monitor)).checks.find((row: { source: string }) => row.source === "Nagios");
+  const ack = monitor + "/alerts/" + incident.id + "/acknowledge";
+  const version = { openedAt: incident.openedAt };
+  await request(ack, "POST", 204, version);
+  await report(2);
+  await request(ack, "POST", 409, version);
+  await report(0);
+  const check = () => db.monitorCheck.findUniqueOrThrow({ where: { id: incident.id } });
+  assert.equal((await check()).openedAt, null);
+  await report(1);
+  assert.equal((await check()).acknowledgedAt, null);
+  await request(ack, "POST", 409, version);
+  const newVersion = { openedAt: (await check()).openedAt };
+  const expired = await db.monitorLog.create({ data: { ...event, projectId: p.id, workspaceId: owner.workspace, receivedAt: new Date(0) } });
+  await purgeExpired();
+  assert.equal(await db.monitorLog.findUnique({ where: { id: expired.id } }), null);
+  assert.ok((await request(monitor)).logs.length);
   const build = process.env.DELIVERY_CI_TOKEN = token();
   const release = process.env.DELIVERY_RELEASE_TOKEN = token();
   process.env.DELIVERY_ENCRYPTION_KEY = token();
@@ -290,6 +346,8 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   workspace = member.workspace;
   await request(delivery, "GET", 404);
   await request(infra + "ansible", "GET", 404);
+  await request(monitor, "GET", 404);
+  await request(ack, "POST", 409, newVersion);
   await request(runs, "POST", 404, ci);
   assert.equal((await request("/entries")).length, 0);
   await request(entry + "/copy", "POST", 404, { projectId: null, title: "Blocked" });
@@ -310,6 +368,8 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(delivery);
   await request(infra + "ansible");
   await request(infra + "ansible", "POST", 403);
+  await request(monitor);
+  await request(ack, "POST", 403, newVersion);
   await request(runs, "POST", 403, ci);
   await request(entry, "DELETE", 403, { version: 2 });
   await request(repoPath, "DELETE", 403);
@@ -321,6 +381,7 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   await request(target, "PATCH", 200, { role: "EDITOR" });
   cookie = member.cookie;
   await request(path, "PATCH", 200, { status: "IN_PROGRESS" });
+  await request(ack, "POST", 204, newVersion);
   await request(delivery + "/variables", "PUT", 403, secret);
   const review = await request(runs, "POST", 201, { ...deploy, target: "production" });
   await request(runs + "/" + review.id, "POST", 403, { decision: "approve" });
@@ -333,6 +394,7 @@ test("workspace, source, documents and delivery lifecycle against migrated Postg
   cookie = member.cookie;
   await request(delivery, "GET", 403);
   await request(infra + "ansible", "GET", 403);
+  await request(monitor, "GET", 403);
   await request(projectPath, "GET", 403);
   await request("/auth/logout", "POST", 204);
   await request("/auth/session", "GET", 401);

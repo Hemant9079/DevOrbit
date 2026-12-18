@@ -6,6 +6,7 @@ import { requireWorkspace } from "./team";
 import { repositories, GitHubError } from "./github";
 import { entries } from "./entries";
 import { infrastructure } from "./infrastructure";
+import { monitoring } from "./monitoring";
 import { delivery, DeliveryError } from "./delivery";
 import { z } from "zod";
 
@@ -15,6 +16,7 @@ work.use("/repositories", requireUser, requireWorkspace, repositories);
 work.use("/entries", requireUser, requireWorkspace, entries);
 work.use("/delivery", requireUser, requireWorkspace, delivery);
 work.use("/infrastructure", requireUser, requireWorkspace, infrastructure);
+work.use("/monitoring", requireUser, requireWorkspace, monitoring);
 const id = z.uuid();
 const description = z.string().trim().max(2000).optional();
 const project = z.strictObject({ name: z.string().trim().min(1).max(100), description });

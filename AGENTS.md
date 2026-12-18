@@ -18,6 +18,10 @@ These instructions apply throughout this repository.
 - Show real API results or honest empty, loading, failed and planned states. Label any samples explicitly. Never fabricate metrics, integration status or working controls.
 - Keep page definitions in apps/web/src/lib/navigation.ts. When replacing a placeholder with its own route, exclude it from the dynamic page's static parameters.
 
+## Monitoring
+
+Keep /telemetry off the web proxy. Use separate ingestion credentials for logs and Nagios, scoped to an administrator-configured project. Never store raw HTTP response bodies, Nagios plugin output or sensitive log fields. Keep the probe URL server-side and disable redirects. Preserve the seven-day window, incident-specific acknowledgements, workspace isolation and read-only viewer access. Use synthetic events and loopback health endpoints for verification.
+
 ## Infrastructure
 
 Keep inventory read-only. Require verified workspace membership and an explicit server-side project binding before provider access. Accept no executable, path, region or arbitrary command from the browser. Restrict Docker and EC2 reads by project label or tag. Keep raw state, provider diagnostics, variable values and playbook contents out of API responses. Use fixtures for tests. Require explicit approval before any future infrastructure mutation.

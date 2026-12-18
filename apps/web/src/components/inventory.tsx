@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Box, Cloud, FileCode, Layers, RefreshCw } from "lucide-react";
-import { request, type Project } from "@/lib/work";
-import { useAccount } from "./account";
-import { ProjectPicker, message } from "./project-picker";
+import type { Project } from "@/lib/work";
+import { useRead } from "./use-read";
+import { ProjectPicker } from "./project-picker";
 import { Button } from "./ui/button";
 
 const sources = [
@@ -16,21 +16,7 @@ const sources = [
 type Resource = { kind: string; name: string; detail: string; state?: string };
 type Snapshot = { configured: boolean; checkedAt?: string; resources: Resource[] };
 
-function useRead<T>(path: string) {
-  const { active } = useAccount();
-  const workspace = active.workspace.id;
-  const [revision, setRevision] = useState(0);
-  const key = [workspace, path, revision].join("/");
-  const [result, setResult] = useState<{ key: string; data?: T; error?: string }>();
-  useEffect(() => {
-    let live = true;
-    request<T>(workspace, path)
-      .then(data => { if (live) setResult({ key, data }); })
-      .catch(error => { if (live) setResult({ key, error: message(error) }); });
-    return () => { live = false; };
-  }, [key, path, workspace]);
-  return { ...(result?.key === key ? result : {}), retry: () => setRevision(n => n + 1) };
-}
+
 
 function Resources({ path }: { path: string }) {
   const { data, error, retry } = useRead<Snapshot>(path);

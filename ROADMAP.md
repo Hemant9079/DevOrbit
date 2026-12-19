@@ -28,4 +28,5 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 - [ ] Confirm no-payment accounts and owner approval, deploy the reviewed revision, then verify live HTTPS, memory, free quotas, OAuth and persistence.
 - [x] Add a PostgreSQL backup runbook and rehearse restore and data rollback using isolated synthetic data.
 - [x] Schedule encrypted live preview backups with Windows Task Scheduler and verify a live archive in an isolated PostgreSQL restore.
-- [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.
+- [x] Verify configured preview providers, review access and secrets, and rehearse a Render rollback with isolated synthetic data. See the [readiness record](ops/preview/READINESS.md).
+- [ ] Review main branch protection and measure preview memory and quota headroom before broader access.

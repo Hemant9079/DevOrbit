@@ -105,3 +105,12 @@ jobs:
           PATH="$clients:$PATH" node ops/backup/rehearse.mjs
       - run: node --check ops/jenkins/worker.mjs
       - run: node --check ops/nagios/report.mjs
+      - name: Reject unsafe scheduled backup restore targets
+        shell: pwsh
+        run: |
+          try {
+            & ./ops/backup/windows-backup.ps1 -Operation Restore -Store . -Archive 'invalid' -Target 'neondb'
+            throw 'Restore accepted an unsafe target'
+          } catch {
+            if ($_.Exception.Message -notmatch 'dedicated loopback') { throw }
+          }

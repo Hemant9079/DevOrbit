@@ -31,6 +31,22 @@ The archive directory must be new. Keep database.dump and database.sha256. A mis
 4. Restore uses one transaction and applies objects under the restore role. Original ownership and grants are skipped so the archive can move across installations. Reapply the reviewed runtime grants, including access to application tables and exclusion from Prisma migration history. Keep the migration and runtime roles separate. Verify Prisma migration status, expected data and application behavior with the previous revision before switching Render to the recovered database and manually deploying. Check health, sign-in and a controlled write before reopening access.
 5. If the switch fails, pause access and reassess using the retained original database and safety backup. Keep the original database and archives until recovery is accepted.
 
+## Neon Free schedule on Windows
+
+Neon Free does not include native scheduled backups. Use Windows Task Scheduler under the same signed-in user that owns the archive. See the [Neon plan limits](https://neon.com/docs/introduction/plans#snapshots).
+
+Store a reviewed copy of windows-backup.ps1 outside the checkout in a directory restricted to the operator and SYSTEM. Place source.json there with the direct Neon host and the names neondb and devorbit_backup. Provision that role with read access to the application tables and Prisma migration history. Store its password as a PowerShell credential using Export-Clixml in the same private directory. Provide the public CA roots in roots.pem and PostgreSQL 18 tools on the task account's PATH.
+
+Schedule the following command daily at 02:00 local time and enable StartWhenAvailable. Run it as the same interactive user. A missed run can only catch up while Windows is running and this account is signed in.
+
+```powershell
+pwsh -NoProfile -NonInteractive -File "<private directory>\windows-backup.ps1" -Operation Backup -Store "<private directory>"
+```
+
+The task writes only Windows DPAPI-encrypted SQL archives. It keeps seven successful runs and fails if a SQL dump exceeds 128 MiB. Monitor Task Scheduler's last result and the timestamp of the latest archive. DPAPI binds recovery to this user and computer profile. Plan a separately protected off-device copy if recovery after machine loss is required.
+
+To verify an archive, create an empty, disposable loopback database called devorbit_<16 hex digits>_restore_test. Set PGHOST to 127.0.0.1 and set PGPORT, PGDATABASE, PGUSER and PGPASSWORD for that local database. Run the same script with -Operation Restore, the exact encrypted filename in -Archive, and the database name in -Target. The verifier drops Neon's physical pg_attver column settings from the schema statements for compatibility with stock PostgreSQL. It leaves the encrypted archive and restored rows intact. Validate migration and table counts without printing application rows. Remove the disposable database after verification. The live service requires no change for this drill.
+
 ## Isolated rehearsal
 
 After generating Prisma and building both apps, use Node with only TEST_DATABASE_URL set to a loopback PostgreSQL test database ending in _test. Supply credentials for a local test role with CREATEDB on that cluster. Keep ports 4000 and 13080 clear.

@@ -87,5 +87,21 @@ jobs:
       - run: npm run build
       - run: node --test ops/preview/config.test.mjs
       - run: node ops/preview/smoke.mjs
+      - name: Rehearse PostgreSQL backup and rollback
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: |
+          # Match the PostgreSQL 18 service without relying on the runner's client version.
+          clients=$(mktemp -d)
+          for client in psql pg_dump pg_restore; do
+            cat > "$clients/$client" <<'SH'
+          #!/usr/bin/env bash
+          exec docker run --rm -i --network host --user "$(id -u):$(id -g)" \
+            -v "$TMPDIR:$TMPDIR" -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER \
+            -e PGPASSWORD -e PGSSLMODE -e PGCONNECT_TIMEOUT postgres:18 "${0##*/}" "$@"
+          SH
+            chmod +x "$clients/$client"
+          done
+          PATH="$clients:$PATH" node ops/backup/rehearse.mjs
       - run: node --check ops/jenkins/worker.mjs
       - run: node --check ops/nagios/report.mjs

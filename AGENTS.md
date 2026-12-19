@@ -44,6 +44,8 @@ Keep worker routes off the Next.js proxy. Use independent machine credentials fo
 
 ## Verification
 
+Use the [PostgreSQL recovery runbook](ops/backup/README.md) for backups and rollbacks. Rehearsals use synthetic data in uniquely named loopback databases ending in _test. Verify restoration into a separate empty database and preserve the original. Keep backup archives and credentials outside the repository.
+
 Keep the Docker build context allowlisted. Never bake environment files or credentials into images. Publish only the loopback web port. Keep the database administrator secret out of application services. Verify changes with an isolated Compose project, a fresh database ending in _test and node ops/staging/smoke.mjs. Never delete persistent staging volumes during verification.
 
 Treat Express as the authorization boundary. Scope every project and task query by a verified membership. Keep provider credentials server-side and never persist OAuth access tokens or raw session cookies. Do not auto-link provider identities. Exercise cross-workspace access, revocation and viewer restrictions in integration tests.

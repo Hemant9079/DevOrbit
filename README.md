@@ -4,6 +4,8 @@ DevOrbit brings planning, source review, documentation, delivery, infrastructure
 
 ## Public preview
 
+Use the [PostgreSQL backup and recovery runbook](ops/backup/README.md) for encrypted backup storage, isolated restore rehearsals and release rollback.
+
 The [free preview guide](ops/preview/README.md) describes a single Render Free service with Neon Free PostgreSQL, GitHub ID restrictions and manual release checks. Use only accounts without payment methods. The Blueprint prepares a deployment and does not publish this checkout.
 
 ## Free local staging

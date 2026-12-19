@@ -2,6 +2,8 @@ node_modules/
 .next/
 dist/
 coverage/
+*.dump
+database.sha256
 .env*
 !.env.example
 *.tsbuildinfo

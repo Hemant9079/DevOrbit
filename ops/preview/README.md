@@ -1,5 +1,7 @@
 # Public preview at zero new spend
 
+Use the [release readiness checklist](READINESS.md) to review provider access and rehearse a rollback against synthetic data before releasing.
+
 Use **one Render Free web service and one Neon Free Postgres project** for occasional, invitation-only reviews. The web address is public. Workspace access requires a listed GitHub account and verified membership. This setup has no uptime guarantee. Do not put production or sensitive data here.
 
 ## Check costs before connecting

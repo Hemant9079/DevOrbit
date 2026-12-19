@@ -27,4 +27,5 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 - [x] Prepare a [free public preview](ops/preview/README.md) with a single web service, hosted PostgreSQL configuration, restricted login and isolated smoke checks.
 - [ ] Confirm no-payment accounts and owner approval, deploy the reviewed revision, then verify live HTTPS, memory, free quotas, OAuth and persistence.
 - [x] Add a PostgreSQL backup runbook and rehearse restore and data rollback using isolated synthetic data.
+- [x] Schedule encrypted live preview backups with Windows Task Scheduler and verify a live archive in an isolated PostgreSQL restore.
 - [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.

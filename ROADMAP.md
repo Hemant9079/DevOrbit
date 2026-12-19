@@ -26,5 +26,5 @@ The eight phases are integrated on `main`. Production readiness is in progress.
 - [x] Adopt free local staging with native Node.js and PostgreSQL. Defer paid AWS hosting, public DNS and cloud provisioning.
 - [x] Prepare a [free public preview](ops/preview/README.md) with a single web service, hosted PostgreSQL configuration, restricted login and isolated smoke checks.
 - [ ] Confirm no-payment accounts and owner approval, deploy the reviewed revision, then verify live HTTPS, memory, free quotas, OAuth and persistence.
-- [ ] Rehearse a local backup and restore using isolated synthetic data.
+- [x] Add a PostgreSQL backup runbook and rehearse restore and data rollback using isolated synthetic data.
 - [ ] Verify configured providers in staging, review production access and secrets, and rehearse backup, restore and rollback before release.
